@@ -9,6 +9,7 @@ import { v4 as uuid } from "uuid";
 
 const app = express();
 const PORT = Number(process.env.API_PORT) || 3001;
+const DEG_CERT_RE = /\b(degree|bachelor|master|phd|b\.?s\.?|m\.?s\.?|mba|certif|license|cpa|cfa|pmp|cissp|diploma)\b/i;
 // Localhost by default; the Docker image sets HOST=0.0.0.0 and compose publishes on 127.0.0.1 only.
 const HOST = process.env.HOST || "127.0.0.1";
 
@@ -458,8 +459,7 @@ SKILLS FORMAT:
     for (const item of guard.removed) {
       matched.push({ requirement: item, evidence: "", relevance: "gap" });
     }
-    const degCertRe = /\b(degree|bachelor|master|phd|b\.?s\.?|m\.?s\.?|mba|certif|license|cpa|cfa|pmp|cissp|diploma)\b/i;
-    parsed.matched_items = matched.filter((it: any) => !degCertRe.test(it.requirement || ""));
+    parsed.matched_items = matched.filter((it: any) => !DEG_CERT_RE.test(it.requirement || ""));
     delete parsed.credential_questions;
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
@@ -574,6 +574,7 @@ FEEDBACK RULES:
       response_format: { type: "json_object" },
     });
     const parsed = JSON.parse(noDash(completion.choices[0]?.message?.content || "{}").replace(/```json?\n?/g, "").replace(/```/g, "").trim());
+    if (Array.isArray(parsed.skillGaps)) parsed.skillGaps = parsed.skillGaps.filter((g: any) => !DEG_CERT_RE.test(g.skill || ""));
     const checked = checkRequirements(parsed.requirements, resume);
     if (checked.length === 0) throw new Error("The AI did not return any requirements to check. Try again.");
     const kw = keywordCoverage(parsed.keywords, jd, resume);

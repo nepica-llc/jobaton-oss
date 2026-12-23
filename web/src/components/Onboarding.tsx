@@ -164,8 +164,6 @@ export default function Onboarding() {
             <button onClick={begin} className="glass-btn-primary mt-5 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg">
               <Compass className="h-4 w-4" /> Start the tour
             </button>
-            {/* After an upload the page behind still shows the empty state, so reload it. */}
-            <button onClick={async () => { await markDone(); if (filledFrom) window.location.reload(); }} className="mt-3 w-full text-xs text-[#888] hover:text-white">Skip the tour</button>
           </>
         )}
       </div>

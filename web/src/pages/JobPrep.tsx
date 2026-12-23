@@ -295,7 +295,7 @@ export default function JobPrep() {
         <select
           value={selectedResumeId}
           onChange={(e) => setSelectedResumeId(e.target.value)}
-          className="text-sm border-0 bg-transparent focus:outline-none focus:ring-0 font-medium text-gray-700"
+          className="text-sm border-0 bg-transparent focus:outline-none focus:ring-0 font-medium text-white"
         >
           {resumes.length === 0 && <option value="">No resumes saved</option>}
           {resumes.map((r) => <option key={r.id} value={r.id}>{r.name || r.fullName || "Untitled"}</option>)}
@@ -547,9 +547,9 @@ function ATSTab({ result, loading, onRun, currentBasis }: { result: any; loading
                 </summary>
                 <div className="px-4 pb-4 pt-1 border-t border-white/[0.06] bg-white/[0.04]/50">
                   <p className="text-sm text-[#888] leading-relaxed">{sec.feedback}</p>
-                  {sec.improvements?.length > 0 && (
+                  {sec.improvements?.filter((imp: string) => !DEG_CERT_RE.test(imp)).length > 0 && (
                     <ul className="mt-2 space-y-1">
-                      {sec.improvements.map((imp: string, i: number) => (
+                      {sec.improvements.filter((imp: string) => !DEG_CERT_RE.test(imp)).map((imp: string, i: number) => (
                         <li key={i} className="text-xs text-[#888] flex items-start gap-2">
                           <ArrowRight className="h-3 w-3 text-[#028FA2] mt-0.5 shrink-0" />
                           <span>{imp}</span>
@@ -565,22 +565,22 @@ function ATSTab({ result, loading, onRun, currentBasis }: { result: any; loading
       </div>
 
       {/* Skill Gaps */}
-      {result?.skillGaps?.length > 0 && (
+      {(() => { const gaps = (result?.skillGaps || []).filter((g: any) => !DEG_CERT_RE.test(g.skill || "")); return gaps.length > 0 ? (
         <div>
           <h4 className="text-xs font-semibold text-white uppercase mb-2">Skill Gaps</h4>
           <div className="space-y-2">
-            {result.skillGaps.map((gap: any, i: number) => (
+            {gaps.map((gap: any, i: number) => (
               <div key={i} className="border border-white/10 rounded-xl p-3">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-sm font-semibold text-white">{gap.skill}</span>
-                  <span className={`text-[0.6rem] font-bold uppercase px-1.5 py-0.5 rounded ${gap.importance === "critical" ? "bg-red-100 text-red-700" : gap.importance === "important" ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-600"}`}>{gap.importance}</span>
+                  <span className={`text-[0.6rem] font-bold uppercase px-1.5 py-0.5 rounded ${gap.importance === "critical" ? "bg-red-500/15 text-red-400" : gap.importance === "important" ? "bg-amber-500/15 text-amber-400" : "bg-white/[0.06] text-[#888]"}`}>{gap.importance}</span>
                 </div>
                 <p className="text-xs text-[#888]">{gap.suggestion}</p>
               </div>
             ))}
           </div>
         </div>
-      )}
+      ) : null; })()}
 
       {/* Keywords */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -623,11 +623,11 @@ function ATSTab({ result, loading, onRun, currentBasis }: { result: any; loading
       </div>
 
       {/* Suggestions */}
-      {result?.suggestions?.length > 0 && (
+      {(() => { const sug = (result?.suggestions || []).filter((s: string) => !DEG_CERT_RE.test(s)); return sug.length > 0 ? (
         <div>
           <h4 className="text-xs font-semibold text-white uppercase mb-2">Actionable Improvements</h4>
           <div className="space-y-2">
-            {result.suggestions.map((s: string, i: number) => (
+            {sug.map((s: string, i: number) => (
               <div key={i} className="flex items-start gap-3 p-3 border border-white/10 rounded-xl bg-[#1a1a1a]">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#028FA2]/10 text-[0.667rem] font-bold text-[#028FA2]">{i + 1}</span>
                 <p className="text-sm text-[#888]">{s}</p>
@@ -635,7 +635,7 @@ function ATSTab({ result, loading, onRun, currentBasis }: { result: any; loading
             ))}
           </div>
         </div>
-      )}
+      ) : null; })()}
     </div>
   );
 }

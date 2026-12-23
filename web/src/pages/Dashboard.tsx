@@ -63,6 +63,19 @@ export default function Dashboard() {
         <p className="text-sm text-[#666] mt-0.5">Welcome back. Here is where your job search stands.</p>
       </div>
 
+      {/* Empty state */}
+      {!loading && stats.resumes === 0 && stats.jobs === 0 && (
+        <div className="glass-card p-8 text-center max-w-lg mx-auto">
+          <Briefcase className="h-10 w-10 text-[#028FA2] mx-auto mb-3" />
+          <h2 className="text-base font-semibold text-white">Get started</h2>
+          <p className="text-sm text-[#666] mt-1 mb-5">Upload your resume and add your first job to begin.</p>
+          <div className="flex justify-center gap-3">
+            <Link to="/resume" className="glass-btn-primary flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg"><FileText className="h-4 w-4" /> Upload Resume</Link>
+            <Link to="/jobs" className="glass-btn flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg"><Briefcase className="h-4 w-4" /> Add a Job</Link>
+          </div>
+        </div>
+      )}
+
       {/* Stats */}
       {!loading && (stats.resumes > 0 || stats.jobs > 0) && (() => {
         const active = stats.jobs - (stats.statusBreakdown["offered"] || 0) - (stats.statusBreakdown["rejected"] || 0) - (stats.statusBreakdown["withdrawn"] || 0);
