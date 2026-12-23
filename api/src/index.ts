@@ -1144,8 +1144,8 @@ app.post("/api/sync", async (req, res) => {
     const result = await syncAll(folder, pid(res));
     res.json({ ok: true, data: { folder, ...result } });
   } catch (err: any) {
-    console.error("[sync]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    console.error("[sync]", err);
+    res.status(500).json({ ok: false, error: "Sync failed — check that the folder exists and is writable." });
   }
 });
 
