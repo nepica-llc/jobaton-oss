@@ -75,6 +75,7 @@ export default function JobPrep() {
   const [studyGuideResult, setStudyGuideResult] = useState<any>(null);
   const [tabLoading, setTabLoading] = useState(false);
   const [loadingTab, setLoadingTab] = useState<string | null>(null);
+  const [consentApplied, setConsentApplied] = useState(false);
   const [loadingQuote, setLoadingQuote] = useState(getRandomQuote());
 
   useEffect(() => {
@@ -329,9 +330,10 @@ export default function JobPrep() {
             fileBase={safeFileName(job.company, job.title)}
             result={tailorResult}
             loading={tabLoading}
-            onRun={() => runTailor()}
+            onRun={() => { setConsentApplied(false); runTailor(); }}
+            consentApplied={consentApplied}
             onConfirmCredentials={(text) => runTailor(text)}
-            onApplyConsent={(approved) => runTailor(approved.join("\n"))}
+            onApplyConsent={(approved) => { setConsentApplied(true); runTailor(approved.join("\n")); }}
             acceptedSuggestions={[]}
             onAccept={() => {}}
             onReject={() => {}}
@@ -364,11 +366,7 @@ export default function JobPrep() {
             </div>
             <p className="text-xs text-[#555] mt-2">Please wait, do not navigate away</p>
             {companyFacts.length > 0 ? (
-              <div className="mt-5 text-left border border-[#028FA2]/20 bg-[#028FA2]/[0.06] rounded-lg p-4" aria-live="polite">
-                <p className="text-[0.667rem] uppercase tracking-wider font-bold text-[#028FA2] mb-1">Know before you interview: {job.company}</p>
-                <p key={factIdx} className="text-sm text-white leading-relaxed animate-fade-in">{companyFacts[factIdx % companyFacts.length]}</p>
-                <p className="text-[0.6rem] text-[#555] mt-2">AI-generated. Verify key details on the company's website.</p>
-              </div>
+              <div className="mt-5" />
             ) : (
               <p className="text-xs text-[#888] italic mt-4 px-4 leading-relaxed">"{loadingQuote}"</p>
             )}
@@ -641,8 +639,8 @@ function ATSTab({ result, loading, onRun, currentBasis }: { result: any; loading
 }
 
 // ─── Tailor Resume Tab ───────────────────────────────────────────────────────
-function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsent, fileBase, getResumeText, jobDescription, onATSTailored }: {
-  result: any; loading: boolean; onRun: () => void; onConfirmCredentials: (text: string) => void; onApplyConsent: (approved: string[]) => void; fileBase: string;
+function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsent, consentApplied, fileBase, getResumeText, jobDescription, onATSTailored }: {
+  result: any; loading: boolean; onRun: () => void; onConfirmCredentials: (text: string) => void; onApplyConsent: (approved: string[]) => void; consentApplied?: boolean; fileBase: string;
   acceptedSuggestions: number[]; onAccept: (i: number) => void; onReject: (i: number) => void;
   atsScore: number | undefined; getResumeText: () => string; jobDescription: string;
   onATSTailored: (tailoredText: string) => Promise<any>;
@@ -708,11 +706,11 @@ function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsen
           <button onClick={copyToClipboard} className="glass-btn flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md">
             <Copy className="h-3 w-3" /> Copy
           </button>
-          <button onClick={onPDF} className="glass-btn-primary flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md" title="Opens the print dialog. Choose Save as PDF.">
-            <Download className="h-3 w-3" /> PDF
+          <button onClick={onWord} className="glass-btn-primary flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md" title="Download as Word document (.docx)">
+            <Download className="h-3 w-3" /> Download
           </button>
-          <button onClick={onWord} className="glass-btn-primary flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md" title="Editable Word document (.docx)">
-            <Download className="h-3 w-3" /> Word
+          <button onClick={onPDF} className="glass-btn flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md" title="Print or save as PDF via browser print dialog">
+            <Download className="h-3 w-3" /> Print/PDF
           </button>
           <button onClick={onRun} className="glass-btn flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md">Re-generate</button>
         </div>
@@ -725,10 +723,8 @@ function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsen
         </div>
       )}
 
-      {result?.matched_items?.length > 0 ? (
+      {!consentApplied && result?.matched_items?.length > 0 ? (
         <ConsentChecklist items={result.matched_items} onApply={onApplyConsent} />
-      ) : result?.credential_questions?.length > 0 ? (
-        <CredentialQuestions questions={result.credential_questions} onSubmit={onConfirmCredentials} />
       ) : null}
 
       {/* Changes + Keywords row */}
@@ -980,7 +976,8 @@ const stripRuntime = (modules: TrainingModule[]) => modules.map((m) => ({ ...m, 
 
 function StudyGuideTab({ jobId, company, facts, result, loading, onRun, onSave, jobDescription, requirements, niceToHave }: { jobId: string; company: string; facts: string[]; result: any; loading: boolean; onRun: (selectedReqs?: string[]) => void; onSave: (training: TrainingModule[]) => Promise<void>; jobDescription?: string; requirements?: string[]; niceToHave?: string[] }) {
   const [modules, setModules] = useState<TrainingModule[]>([]);
-  const allReqs = useMemo(() => [...(requirements || []), ...(niceToHave || [])], [requirements, niceToHave]);
+  const degCertRe = /\b(degree|bachelor|master|phd|b\.?s\.?|m\.?s\.?|mba|certif|license|cpa|cfa|pmp|cissp|diploma)\b/i;
+  const allReqs = useMemo(() => [...(requirements || []), ...(niceToHave || [])].filter(r => !degCertRe.test(r)), [requirements, niceToHave]);
   const [selectedTopics, setSelectedTopics] = useState<boolean[]>(() => allReqs.map(() => true));
   const [openModuleIdx, setOpenModuleIdx] = useState<number | null>(null);
   const [activeLesson, setActiveLesson] = useState<{ mod: number; lesson: number } | null>(null);
@@ -2233,12 +2230,7 @@ function LessonsGeneratingBanner({ count, facts, company, done, total }: { count
           <div className="h-1.5 rounded-full transition-all" style={{ background: "#028FA2", width: `${total > 0 ? ((done || 0) / total) * 100 : 0}%` }} />
         </div>
       ) : null}
-      {facts.length > 0 && (
-        <div className="border-t border-[#028FA2]/15 pt-3">
-          <p className="text-[0.667rem] uppercase tracking-wider font-bold text-[#028FA2] mb-1">Know before you interview: {company}</p>
-          <p key={i} className="text-sm text-white leading-relaxed animate-fade-in">{facts[i % facts.length]}</p>
-        </div>
-      )}
+      {null}
     </div>
   );
 }

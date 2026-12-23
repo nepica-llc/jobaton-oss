@@ -133,12 +133,13 @@ export default function Onboarding() {
             <h2 id="onboarding-title" className="text-lg font-semibold text-white">Welcome to Jobaton</h2>
             <p className="mt-2 text-sm text-[#aaa]">To get started, add your AI provider key. Every tool — resume parsing, ATS scoring, tailoring, cover letters, study guides, and interview prep — runs through it.</p>
             <button
-              onClick={() => navigate("/settings")}
+              onClick={() => { navigate("/settings"); }}
               className="glass-btn-primary mt-5 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg"
             >
               <Settings className="h-4 w-4" /> Add API Key in Settings
             </button>
-            <button onClick={() => setPhase("upload")} className="mt-3 w-full text-xs text-[#888] hover:text-white">Skip for now</button>
+            <button onClick={() => { fetch("/api/health").then(r => r.json()).then(h => { if (h?.ai !== false) setPhase("upload"); }).catch(() => {}); }} className="mt-3 w-full text-xs text-[#028FA2] hover:underline">I've added it, continue</button>
+            <p className="mt-3 text-center text-[0.667rem] text-[#555]">An API key is required to use any AI features.</p>
           </>
         ) : phase === "upload" ? (
           <>
@@ -152,9 +153,7 @@ export default function Onboarding() {
             >
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy}</> : <><Upload className="h-4 w-4" /> Upload resume (PDF)</>}
             </button>
-            <button onClick={() => setPhase("offer")} disabled={!!busy} className="mt-3 w-full text-xs text-[#888] hover:text-white disabled:opacity-50">
-              Skip for now
-            </button>
+            <p className="mt-3 text-center text-[0.667rem] text-[#555]">A resume is required so every tool has something to work from.</p>
           </>
         ) : (
           <>

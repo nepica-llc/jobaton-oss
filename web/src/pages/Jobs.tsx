@@ -304,9 +304,10 @@ export default function Jobs() {
         </button>
       </div>
 
-      {/* Add Job - paste JD with resume selector */}
+      {/* Add Job modal - blocks interaction while parsing */}
       {showForm && (
-        <div className="glass-card rounded-lg p-5 mb-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => !parsing && setShowForm(false)}>
+        <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#141414] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#028FA2]" />
@@ -356,6 +357,7 @@ export default function Jobs() {
               {parsing ? "Parsing with AI..." : "Parse & Add Job"}
             </button>
           </div>
+        </div>
         </div>
       )}
 

@@ -51,12 +51,18 @@ export default function Profile() {
     }
   };
 
-  const handleImportFromResume = () => {
+  const handleImportFromResume = async () => {
     const resume = resumes.find((r) => r.id === selectedResumeId);
     if (!resume) return;
-    setForm((prev) => profileFromResume(prev, resume));
+    const updated = profileFromResume(form, resume);
+    setForm(updated);
     setShowImportModal(false);
-    toast.success("Profile populated from resume! Review and save.");
+    try {
+      await api.saveProfile(updated);
+      toast.success("Profile saved from resume!");
+    } catch (err: any) {
+      toast.error(err.message || "Could not save profile");
+    }
   };
 
   if (loading) {

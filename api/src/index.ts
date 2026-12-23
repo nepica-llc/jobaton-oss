@@ -418,7 +418,7 @@ Format as JSON:
 
 CRITICAL RULES:
 - structured_sections MUST include ALL sections from the original resume (don't drop any)
-- Keep the same section order as the original resume
+- Section order MUST be: header, summary, skills, experience, education, certifications, projects, other. Skills always come right after summary.
 - Each section type is one of: header, summary, experience, skills, education, certifications, projects, other
 - "entries" format is for sections with title/org/date/bullets (experience, education, projects)
 - "lines" format is for simple text sections (summary, skills, certifications, header)
@@ -428,11 +428,11 @@ CRITICAL RULES:
 - The "tailored_resume" field should still contain the full plain-text version as backup
 
 MATCHED ITEMS RULES:
-- List every requirement from the job description (skills, experience, tools, education, certifications, responsibilities)
+- List requirements from the job description: skills, experience, tools and responsibilities ONLY.
+- Do NOT include degree requirements, education requirements or certification requirements in matched_items. Skip them entirely.
 - "evidence" MUST be copied word for word from the RESUME (no paraphrase). Use "" when nothing matches.
 - "relevance": "strong" when the resume clearly shows it; "partial" for related or weaker evidence; "gap" when nothing matches
 - NEVER ask questions. NEVER suggest the candidate might have something. Just report what is and is not in the resume.
-- Do NOT separately list degrees or certifications as questions. If they are in the resume, mark strong/partial. If not, mark gap.
 
 HONESTY RULES (never break these):
 - Never invent education, degrees, schools, certifications, licenses, employers, job titles or dates. Only use ones that appear in the RESUME.
@@ -458,7 +458,8 @@ SKILLS FORMAT:
     for (const item of guard.removed) {
       matched.push({ requirement: item, evidence: "", relevance: "gap" });
     }
-    parsed.matched_items = matched;
+    const degCertRe = /\b(degree|bachelor|master|phd|b\.?s\.?|m\.?s\.?|mba|certif|license|cpa|cfa|pmp|cissp|diploma)\b/i;
+    parsed.matched_items = matched.filter((it: any) => !degCertRe.test(it.requirement || ""));
     delete parsed.credential_questions;
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
