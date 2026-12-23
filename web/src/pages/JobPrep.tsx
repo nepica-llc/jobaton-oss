@@ -7,6 +7,8 @@ import LetterPaper from "@/components/LetterPaper";
 import AtsChecklist from "@/components/AtsChecklist";
 import { downloadPDF as exportPDF, downloadWord, textToBlocks, safeFileName, type DocBlock } from "@/lib/exportDoc";
 
+const DEG_CERT_RE = /\b(degree|bachelor|master|phd|b\.?s\.?|m\.?s\.?|mba|certif|license|cpa|cfa|pmp|cissp|diploma)\b/i;
+
 const MOTIVATIONAL_QUOTES = [
   "The future belongs to those who believe in the beauty of their dreams. - Eleanor Roosevelt",
   "Success is not final, failure is not fatal: it is the courage to continue that counts. - Winston Churchill",
@@ -723,9 +725,7 @@ function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsen
         </div>
       )}
 
-      {!consentApplied && result?.matched_items?.length > 0 ? (
-        <ConsentChecklist items={result.matched_items} onApply={onApplyConsent} />
-      ) : null}
+      {(() => { const filtered = (result?.matched_items || []).filter((it: any) => !DEG_CERT_RE.test(it.requirement || "")); return !consentApplied && filtered.length > 0 ? <ConsentChecklist items={filtered} onApply={onApplyConsent} /> : null; })()}
 
       {/* Changes + Keywords row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -976,8 +976,7 @@ const stripRuntime = (modules: TrainingModule[]) => modules.map((m) => ({ ...m, 
 
 function StudyGuideTab({ jobId, company, facts, result, loading, onRun, onSave, jobDescription, requirements, niceToHave }: { jobId: string; company: string; facts: string[]; result: any; loading: boolean; onRun: (selectedReqs?: string[]) => void; onSave: (training: TrainingModule[]) => Promise<void>; jobDescription?: string; requirements?: string[]; niceToHave?: string[] }) {
   const [modules, setModules] = useState<TrainingModule[]>([]);
-  const degCertRe = /\b(degree|bachelor|master|phd|b\.?s\.?|m\.?s\.?|mba|certif|license|cpa|cfa|pmp|cissp|diploma)\b/i;
-  const allReqs = useMemo(() => [...(requirements || []), ...(niceToHave || [])].filter(r => !degCertRe.test(r)), [requirements, niceToHave]);
+  const allReqs = useMemo(() => [...(requirements || []), ...(niceToHave || [])].filter(r => !DEG_CERT_RE.test(r)), [requirements, niceToHave]);
   const [selectedTopics, setSelectedTopics] = useState<boolean[]>(() => allReqs.map(() => true));
   const [openModuleIdx, setOpenModuleIdx] = useState<number | null>(null);
   const [activeLesson, setActiveLesson] = useState<{ mod: number; lesson: number } | null>(null);
