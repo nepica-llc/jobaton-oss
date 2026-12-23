@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Briefcase, User, ArrowRight, ScanSearch, Sparkles, BookOpen, MessageSquare, TrendingUp, Target } from "lucide-react";
+import { FileText, Briefcase, ArrowRight, ScanSearch, Sparkles, BookOpen, MessageSquare, Target } from "lucide-react";
 import { api } from "@/lib/api";
 
 interface DashStats {
@@ -85,7 +85,6 @@ export default function Dashboard() {
           { to: "/resume", icon: FileText, color: "#028FA2", value: String(stats.resumes), label: "Base resumes", hint: "Manage resumes" },
           { to: "/jobs", icon: Briefcase, color: "#f59e0b", value: String(stats.jobs), label: "Jobs tracked", hint: "View all jobs" },
           { to: "/jobs", icon: Target, color: "#8b5cf6", value: String(active), label: "Active applications", hint: "Saved, applied or interviewing" },
-          { to: "/profile", icon: User, color: stats.profileComplete ? "#22c55e" : "#a1a1aa", value: stats.profileComplete ? "Complete" : "Incomplete", label: "Profile", hint: stats.profileComplete ? "Edit profile" : "Finish your profile" },
         ];
         const pipeline = [
           { key: "saved", label: "Saved", color: "#a1a1aa" },
@@ -106,7 +105,7 @@ export default function Dashboard() {
         return (
         <div className="space-y-4">
           {/* Stat cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             {statCards.map(({ to, icon: Icon, color, value, label, hint }) => (
               <Link key={label} to={to} className="glass-card p-5 group transition-all hover:-translate-y-0.5">
                 <div className="flex items-start justify-between">
@@ -194,20 +193,6 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-          )}
-
-          {/* Continue */}
-          {stats.jobs > 0 && (
-            <Link to="/jobs" className="glass-card p-4 flex items-center gap-3 group transition-all">
-              <div className="h-9 w-9 rounded-lg flex items-center justify-center bg-[#028FA2]/10 shrink-0">
-                <TrendingUp className="h-4 w-4 text-[#028FA2]" aria-hidden="true" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[0.867rem] font-medium text-white">Continue where you left off</p>
-                <p className="text-xs text-[#555]">{active} active {active === 1 ? "application" : "applications"} to prepare for</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-[#555] group-hover:text-[#028FA2] group-hover:translate-x-0.5 transition-all" aria-hidden="true" />
-            </Link>
           )}
         </div>
         );

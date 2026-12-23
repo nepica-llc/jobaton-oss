@@ -12,6 +12,7 @@
   "dependencies": {
     "better-sqlite3": "^11.6.0",
     "cors": "^2.8.5",
+    "docx": "^9.5.1",
     "express": "^4.21.0",
     "openai": "^4.73.0",
     "uuid": "^10.0.0"

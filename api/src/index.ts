@@ -1,17 +1,76 @@
 import express from "express";
 import cors from "cors";
 import path from "node:path";
+import fs from "node:fs";
 import { readCollection, upsert, remove, getSettings, saveSettings, getById, getProfile, saveProfile, getJobsByStatus, listProfiles, profileExists, createProfile, renameProfile, resetProfile, deleteProfile } from "./storage.js";
 import OpenAI from "openai";
 import { guardTailoredResume } from "./resumeGuard.js";
 import { ATS_METHOD, MIN_JOB_DESCRIPTION, MIN_RESUME, checkRequirements, keywordCoverage, computeAtsScore, studyCoverage } from "./scoring.js";
 import { v4 as uuid } from "uuid";
+import { Document, Packer, Paragraph, TextRun } from "docx";
 
 const app = express();
 const PORT = Number(process.env.API_PORT) || 3001;
 const DEG_CERT_RE = /\b(degree|bachelor|master|phd|b\.?s\.?|m\.?s\.?|mba|certif|license|cpa|cfa|pmp|cissp|diploma)\b/i;
 // Localhost by default; the Docker image sets HOST=0.0.0.0 and compose publishes on 127.0.0.1 only.
 const HOST = process.env.HOST || "127.0.0.1";
+
+// ---------------------------------------------------------------------------
+// Local folder sync: export tracker CSV and docx files to a user-chosen folder
+// ---------------------------------------------------------------------------
+const safeDirName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "Untitled";
+
+function csvEscape(val: string): string {
+  if (/[,"\n\r]/.test(val)) return `"${val.replace(/"/g, '""')}"`;
+  return val;
+}
+
+async function textToDocx(text: string): Promise<Buffer> {
+  const children = text.split("\n").map(line => {
+    const t = line.trim();
+    if (!t) return new Paragraph({ children: [] });
+    if (/^[-•]\s/.test(t)) return new Paragraph({ bullet: { level: 0 }, children: [new TextRun(t.replace(/^[-•]\s*/, ""))] });
+    if (/^[A-Z][A-Z\s&/,]{3,}$/.test(t)) return new Paragraph({ spacing: { before: 200, after: 80 }, children: [new TextRun({ text: t, bold: true, size: 22 })] });
+    return new Paragraph({ children: [new TextRun(t)] });
+  });
+  return Packer.toBuffer(new Document({ sections: [{ children }] })) as Promise<Buffer>;
+}
+
+async function syncJobFiles(folder: string, job: any): Promise<void> {
+  if (!job?.title || !job?.company) return;
+  const dir = path.join(folder, safeDirName(`${job.company} - ${job.title}`));
+  fs.mkdirSync(dir, { recursive: true });
+  const p = job.prep_data || {};
+  if (p.tailor?.tailored_resume) {
+    fs.writeFileSync(path.join(dir, "Tailored Resume.docx"), await textToDocx(p.tailor.tailored_resume));
+  }
+  if (typeof p.cover_letter === "string" && p.cover_letter) {
+    fs.writeFileSync(path.join(dir, "Cover Letter.docx"), await textToDocx(p.cover_letter));
+  }
+}
+
+async function syncAll(folder: string, profileId: string): Promise<{ jobs: number; resumes: number; coverLetters: number }> {
+  fs.mkdirSync(folder, { recursive: true });
+  const jobs = getJobsByStatus(profileId);
+  // CSV tracker
+  const header = ["Title", "Company", "Location", "Status", "ATS Score", "URL", "Date Added", "Last Updated"].map(csvEscape).join(",");
+  const rows = jobs.map(j => {
+    const score = j.prep_data?.ats?.score ?? "";
+    return [j.title || "", j.company || "", j.location || "", j.status || "", String(score), j.url || "", j.created_at || "", j.updated_at || ""].map(csvEscape).join(",");
+  });
+  fs.writeFileSync(path.join(folder, "Job Tracker.csv"), [header, ...rows].join("\n"), "utf-8");
+  // Docx files
+  let resumes = 0, coverLetters = 0;
+  for (const job of jobs) {
+    const p = job.prep_data || {};
+    if (p.tailor?.tailored_resume || (typeof p.cover_letter === "string" && p.cover_letter)) {
+      await syncJobFiles(folder, job);
+      if (p.tailor?.tailored_resume) resumes++;
+      if (p.cover_letter) coverLetters++;
+    }
+  }
+  return { jobs: jobs.length, resumes, coverLetters };
+}
 
 // UI is served same-origin (Vite proxy in dev, static in Docker), so cross-origin is off unless CORS_ORIGIN is set.
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") ?? false }));
@@ -172,9 +231,15 @@ app.post("/api/jobs", (req, res) => {
 
 app.put("/api/jobs/:id", (req, res) => {
   const job = { ...req.body, id: req.params.id };
-  keepServerLessons(job, getById("jobs", req.params.id, pid(res)));
-  upsert("jobs", job, pid(res));
+  const p = pid(res);
+  keepServerLessons(job, getById("jobs", req.params.id, p));
+  upsert("jobs", job, p);
   res.json({ ok: true, data: job });
+  // Auto-sync files to local folder if configured
+  const sf = getSettings().sync_folder;
+  if (sf && (job.prep_data?.tailor || job.prep_data?.cover_letter)) {
+    syncJobFiles(sf, job).then(() => syncAll(sf, p)).catch(() => {});
+  }
 });
 
 // Lessons are written by the server in the background (see runLessonQueue). A save from a browser
@@ -1054,6 +1119,21 @@ RULES:
     res.json({ ok: true, data: { content: noDash(completion.choices[0]?.message?.content || "") }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/mock-interview]", err.message);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Sync: export tracker and documents to a local folder
+// ---------------------------------------------------------------------------
+app.post("/api/sync", async (req, res) => {
+  try {
+    const folder = getSettings().sync_folder;
+    if (!folder) return res.status(400).json({ ok: false, error: "No sync folder configured. Set it in Settings." });
+    const result = await syncAll(folder, pid(res));
+    res.json({ ok: true, data: { folder, ...result } });
+  } catch (err: any) {
+    console.error("[sync]", err.message);
     res.status(500).json({ ok: false, error: err.message });
   }
 });

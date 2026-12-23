@@ -1,7 +1,7 @@
 import { NavLink, Outlet, Link } from "react-router-dom";
 import { FileText, Settings, Briefcase, User, ClipboardList, LayoutDashboard, Crown } from "lucide-react";
 import ProfileSwitcher from "./ProfileSwitcher";
-import Onboarding, { startTour } from "./Onboarding";
+import Onboarding from "./Onboarding";
 
 const nav = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -71,10 +71,7 @@ export default function Layout() {
       {/* Footer */}
       <footer className="glass-footer py-3">
         <div className={`max-w-[1440px] mx-auto px-8 flex items-center justify-between text-[0.733rem] text-[#555]`}>
-          <span>
-            Jobaton OSS: self-hosted AI career toolkit
-            <button onClick={startTour} className="ml-3 hover:text-[#028FA2] transition-colors">Take the tour</button>
-          </span>
+          <span>Jobaton OSS: self-hosted AI career toolkit</span>
           <a href="https://jobaton.com" target="_blank" rel="noopener noreferrer" className="hover:text-[#028FA2] transition-colors">
             jobaton.com
           </a>

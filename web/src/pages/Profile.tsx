@@ -193,34 +193,6 @@ export default function Profile() {
         )}
       </div>
 
-      {/* Base Resume summary */}
-      {resumes.length > 0 && (
-        <div className="glass-card p-6 mt-5">
-          <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/[0.06]">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[#028FA2]" />
-              <h2 className="text-sm font-semibold text-white">Base Resumes</h2>
-            </div>
-            <Link to="/resume" className="text-xs font-medium text-[#028FA2] hover:underline">Manage →</Link>
-          </div>
-          <div className="space-y-2">
-            {resumes.slice(0, 3).map((r: any) => (
-              <div key={r.id} className="flex items-center justify-between p-3 glass rounded-xl">
-                <div className="flex items-center gap-2 min-w-0">
-                  <FileText className="h-3.5 w-3.5 text-[#028FA2] shrink-0" />
-                  <span className="text-sm font-medium text-white truncate">{r.name || r.fullName || "Untitled"}</span>
-                </div>
-                <span className="text-[0.667rem] text-[#555] shrink-0">{r.skills?.length || 0} skills · {r.experience?.length || 0} exp</span>
-              </div>
-            ))}
-            {resumes.length > 3 && <p className="text-[0.667rem] text-[#555] text-center">+{resumes.length - 3} more</p>}
-          </div>
-        </div>
-      )}
-
-      <div className="mt-4 p-3 bg-[#028FA2]/10 border border-[#028FA2]/10 rounded-lg">
-        <p className="text-xs text-[#888]">Your data is stored in a local SQLite database and persists across container restarts via Docker volume mount.</p>
-      </div>
 
       {/* ─── Import from Resume Modal ─── */}
       {showImportModal && (
