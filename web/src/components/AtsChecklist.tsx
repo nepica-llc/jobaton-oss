@@ -20,7 +20,7 @@ export default function AtsChecklist({ result }: { result: any }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <p className="text-sm text-white"><span className="font-bold">{b.requirementScore ?? "n/a"}{b.requirementScore !== null ? "%" : ""}</span> requirements <span className="text-[#555]">({b.requirementWeight}% of score)</span></p>
-            <p className="text-xs text-[#888] mt-0.5">{b.mustMet} of {b.mustTotal} must-haves met{b.mustPartial ? `, ${b.mustPartial} partly` : ""}. Must-haves count 3 times as much as nice-to-haves; partly met counts half.</p>
+            <p className="text-xs text-[#888] mt-0.5">{b.mustMet} of {b.mustTotal} must-haves met{b.mustPartial ? `, ${b.mustPartial} partly` : ""}. Must-haves count 3 times as much as nice-to-haves; partly met counts 45%.</p>
           </div>
           <div>
             <p className="text-sm text-white"><span className="font-bold">{b.keywordScore ?? "n/a"}{b.keywordScore !== null ? "%" : ""}</span> keywords <span className="text-[#555]">({b.keywordWeight}% of score)</span></p>
