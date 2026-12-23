@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Briefcase, User, Upload, ArrowRight, CheckCircle2, ScanSearch, Sparkles, BookOpen, MessageSquare, TrendingUp, Target, Zap } from "lucide-react";
+import { FileText, Briefcase, User, ArrowRight, ScanSearch, Sparkles, BookOpen, MessageSquare, TrendingUp, Target } from "lucide-react";
 import { api } from "@/lib/api";
 
 interface DashStats {
@@ -22,7 +22,6 @@ export default function Dashboard() {
   const [firstName, setFirstName] = useState("");
   const [stats, setStats] = useState<DashStats>({ resumes: 0, jobs: 0, profileComplete: false, statusBreakdown: {}, prepProgress: { ats: 0, tailor: 0, cover: 0, study: 0, interview: 0 }, recent: [] });
   const [loading, setLoading] = useState(true);
-  const [gettingStartedDismissed, setGettingStartedDismissed] = useState(() => localStorage.getItem("jobaton_gs_dismissed") === "true");
 
   useEffect(() => {
     Promise.all([
@@ -56,35 +55,6 @@ export default function Dashboard() {
     });
   }, []);
 
-  const steps = [
-    {
-      done: stats.resumes > 0,
-      title: "Upload your resume",
-      desc: "Start by uploading a PDF. AI will parse and structure it automatically.",
-      action: "/resume",
-      actionLabel: "Go to Resumes",
-      icon: Upload,
-    },
-    {
-      done: stats.profileComplete,
-      title: "Complete your profile",
-      desc: "Your profile powers job search recommendations. It can be auto-filled from your resume.",
-      action: "/profile",
-      actionLabel: "Go to Profile",
-      icon: User,
-    },
-    {
-      done: stats.jobs > 0,
-      title: "Add your first job",
-      desc: "Paste a job description and AI will extract all the details for you.",
-      action: "/jobs",
-      actionLabel: "Go to Jobs",
-      icon: Briefcase,
-    },
-  ];
-
-  const completedSteps = steps.filter((s) => s.done).length;
-
   return (
     <div className="animate-fade-in">
       {/* Header */}
@@ -92,54 +62,6 @@ export default function Dashboard() {
         <h1 className="text-lg font-semibold text-white">{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
         <p className="text-sm text-[#666] mt-0.5">Welcome back. Here is where your job search stands.</p>
       </div>
-
-      {/* Getting Started - dismissible */}
-      {!gettingStartedDismissed && (
-        <>
-          <div className="glass-card p-4 mb-4">
-            <div className="flex items-center justify-between mb-2">
-              <h2 className="text-[0.867rem] font-medium text-white">Getting Started</h2>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-[#666]">{completedSteps}/{steps.length}</span>
-                {completedSteps === steps.length && (
-                  <button onClick={() => { setGettingStartedDismissed(true); localStorage.setItem("jobaton_gs_dismissed", "true"); }} className="text-xs text-[#666] hover:text-white transition-colors">
-                    Dismiss
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="w-full bg-white/[0.06] rounded-full h-1">
-              <div className="bg-[#028FA2] h-1 rounded-full transition-all duration-500" style={{ width: `${(completedSteps / steps.length) * 100}%` }} />
-            </div>
-          </div>
-
-          <div className="space-y-2 mb-8">
-            {steps.map((step, i) => {
-              const Icon = step.icon;
-              return (
-                <div key={i} className={`glass-card p-4 transition-all ${step.done ? "opacity-60" : ""}`}>
-                  <div className="flex items-center gap-3">
-                    {step.done ? (
-                      <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
-                    ) : (
-                      <Icon className="h-4 w-4 text-[#888] shrink-0" />
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <h3 className={`text-[0.867rem] font-medium ${step.done ? "text-[#666] line-through" : "text-white"}`}>{step.title}</h3>
-                      <p className="text-xs text-[#555] mt-0.5">{step.desc}</p>
-                    </div>
-                    {!step.done && (
-                      <Link to={step.action} className="text-xs font-medium text-[#028FA2] hover:underline shrink-0">
-                        {step.actionLabel}
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
 
       {/* Stats */}
       {!loading && (stats.resumes > 0 || stats.jobs > 0) && (() => {

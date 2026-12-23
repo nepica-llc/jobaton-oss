@@ -47,12 +47,17 @@ export function downloadPDF(title: string, blocks: DocBlock[]): void {
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>
 <table class="page"><thead><tr><td><div class="m"></div></td></tr></thead><tfoot><tr><td><div class="m"></div></td></tr></tfoot>
 <tbody><tr><td>${toHTML(blocks)}</td></tr></tbody></table></body></html>`;
-  const win = window.open("", "_blank");
-  if (!win) throw new Error("Allow pop-ups for this site to download the PDF.");
-  win.document.write(html);
-  win.document.close();
-  win.onafterprint = () => win.close();
-  setTimeout(() => win.print(), 300);
+  const iframe = document.createElement("iframe");
+  Object.assign(iframe.style, { position: "fixed", left: "-9999px", width: "0", height: "0" });
+  document.body.appendChild(iframe);
+  const doc = iframe.contentDocument || iframe.contentWindow?.document;
+  if (!doc) { iframe.remove(); throw new Error("Could not create print frame."); }
+  doc.open();
+  doc.write(html);
+  doc.close();
+  const cleanup = () => iframe.remove();
+  iframe.contentWindow!.onafterprint = cleanup;
+  setTimeout(() => { iframe.contentWindow!.print(); }, 300);
 }
 
 export async function downloadWord(fileName: string, blocks: DocBlock[]): Promise<void> {

@@ -386,7 +386,7 @@ app.post("/api/ai/tailor-resume", async (req, res) => {
       messages: [
         {
           role: "system",
-          content: `You are an expert resume writer. Given a resume and a job description, produce a tailored resume with structured sections.
+          content: `You are an expert resume writer. Given a resume and a job description, produce a tailored resume with structured sections and a requirement-match analysis.
 
 Format as JSON:
 {
@@ -406,12 +406,14 @@ Format as JSON:
       { "title": "Project Name", "org": "", "date": "", "location": "", "bullets": ["Description of project and impact"] }
     ]}
   ],
+  "matched_items": [
+    { "requirement": "exact requirement text from the job description", "evidence": "exact quote from resume proving it", "relevance": "strong" },
+    { "requirement": "another requirement", "evidence": "partial match quote from resume", "relevance": "partial" },
+    { "requirement": "unmatched requirement", "evidence": "", "relevance": "gap" }
+  ],
   "changes_summary": ["list of key changes made"],
   "keywords_added": ["keywords incorporated"],
-  "strategy": "brief overall approach",
-  "credential_questions": [
-    { "requirement": "Bachelor's degree in Computer Science or related field", "question": "This role asks for a degree in Computer Science or a related field. Do you have a related degree or coursework?" }
-  ]
+  "strategy": "brief overall approach"
 }
 
 CRITICAL RULES:
@@ -425,10 +427,17 @@ CRITICAL RULES:
 - Include ALL jobs/education from original resume - do not remove any
 - The "tailored_resume" field should still contain the full plain-text version as backup
 
+MATCHED ITEMS RULES:
+- List every requirement from the job description (skills, experience, tools, education, certifications, responsibilities)
+- "evidence" MUST be copied word for word from the RESUME (no paraphrase). Use "" when nothing matches.
+- "relevance": "strong" when the resume clearly shows it; "partial" for related or weaker evidence; "gap" when nothing matches
+- NEVER ask questions. NEVER suggest the candidate might have something. Just report what is and is not in the resume.
+- Do NOT separately list degrees or certifications as questions. If they are in the resume, mark strong/partial. If not, mark gap.
+
 HONESTY RULES (never break these):
-- Never invent education, degrees, schools, certifications, licenses, employers, job titles or dates. Only use ones that appear in the RESUME or under CANDIDATE-CONFIRMED CREDENTIALS.
+- Never invent education, degrees, schools, certifications, licenses, employers, job titles or dates. Only use ones that appear in the RESUME.
 - You may reword or reorder real items, never add new ones.
-- If the job requires or prefers a degree, certification or license that the resume does not show, do NOT add it. Add an entry to "credential_questions" instead, asking the candidate whether they have it or something related. Use an empty array when nothing is missing.
+- If the job requires a degree, certification or license that the resume does not show, mark it as a "gap" in matched_items. Do NOT add it to the resume.
 
 SKILLS FORMAT:
 - Group skills into 3 to 6 category lines, each "Category: skill, skill, skill" (for example "Identity & Access: Okta, SAML, SCIM").
@@ -442,14 +451,15 @@ SKILLS FORMAT:
     });
     const raw = noDash(completion.choices[0]?.message?.content || "{}");
     const parsed = JSON.parse(raw.replace(/```json?\n?/g, "").replace(/```/g, "").trim());
-    // Enforce the honesty rules: anything not in the resume is dropped and turned into a question.
+    // Enforce honesty: drop invented items and add them as "gap" entries
     const guard = guardTailoredResume(parsed.structured_sections, resumeText);
     parsed.structured_sections = guard.sections;
-    const questions = Array.isArray(parsed.credential_questions) ? parsed.credential_questions.filter((q: any) => q?.question) : [];
+    const matched: any[] = Array.isArray(parsed.matched_items) ? parsed.matched_items : [];
     for (const item of guard.removed) {
-      questions.push({ requirement: item, question: `The AI tried to add "${item}", which is not on your resume. Do you have it, or something related?` });
+      matched.push({ requirement: item, evidence: "", relevance: "gap" });
     }
-    parsed.credential_questions = questions;
+    parsed.matched_items = matched;
+    delete parsed.credential_questions;
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/tailor-resume]", err.message);
@@ -467,7 +477,17 @@ app.post("/api/ai/cover-letter", async (req, res) => {
     if (!ai) {
       return res.status(400).json({ ok: false, error: "No API key configured." });
     }
-    const systemPrompt = `You are a professional cover letter writer. Write a compelling, personalized cover letter based on the resume and job description provided. Tone: ${tone || "professional"}. Output ONLY the cover letter text, no extra commentary.`;
+    const systemPrompt = `You are a professional cover letter writer. Write a compelling, personalized cover letter. Tone: ${tone || "professional"}.
+
+STRUCTURE (3-4 paragraphs max):
+- Opening: a specific hook referencing the company or role (never "I am writing to express my interest" or similar cliches)
+- Body (1-2 paragraphs): 2-3 specific achievements from the resume mapped directly to job requirements, with metrics where available
+- Close: confident and forward-looking, mention next steps (e.g. "I look forward to discussing how...")
+
+RULES:
+- No filler or generic praise. Every sentence earns its place.
+- No em dashes. Keep sentences concise.
+- Output ONLY the cover letter text, no extra commentary.`;
     const completion = await ai.client.chat.completions.create({
       model: ai.model,
       messages: [
@@ -638,7 +658,7 @@ RULES:
 - Group closely related requirements into one module; do not pad with filler modules. Use 6 to 10 modules.
 - Order: requirements the candidate is MISSING or WEAK on first, then the rest, building from fundamentals to advanced.
 - Titles name the skill concretely (e.g. "SCIM provisioning with Okta and Workday"), not vague themes.
-- Each module: description saying which requirement it prepares for and what the candidate must be able to do in the interview, 2 to 5 specific topics, at least 3 activities, and success criteria tied to the requirement.
+- Each module has 3-4 lessons. The first lesson(s) are named specifically after the module topic (never generic names like "Core Concepts"). Always include one "In Layman's Terms: [topic]" lesson that explains using household analogies. The last lesson is always "Knowledge Check".
 - No external URLs. All learning content is generated interactively later.
 
 Output JSON:
@@ -650,11 +670,13 @@ Output JSON:
       "number": 1,
       "title": "Module title",
       "requirements": ["exact requirement text from the list"],
-      "description": "...",
-      "duration": "e.g. 3-4 hours",
-      "topics": ["topic"],
-      "activities": [{"type": "learn|practice|quiz|build|explore", "title": "...", "description": "..."}],
-      "success_criteria": "..."
+      "description": "what the candidate must be able to do after this module",
+      "duration": "e.g. 2-3 hours",
+      "lessons": [
+        { "title": "Specific lesson name about the module topic", "type": "read", "duration": "15 min", "description": "What this lesson covers" },
+        { "title": "In Layman's Terms: [module topic]", "type": "read", "duration": "10 min", "description": "Explains concepts using everyday household analogies" },
+        { "title": "Knowledge Check", "type": "quiz", "duration": "10 min", "description": "Test your understanding with scenario-based questions" }
+      ]
     }
   ]
 }`;
@@ -761,10 +783,8 @@ Output as JSON:
 // to the job) when the user leaves the page.
 // ---------------------------------------------------------------------------
 const LESSON_BRIEFS: Record<string, string> = {
-  "Core Concepts": `Teach the fundamentals: what it is, why it exists, the key terms and how the parts fit together. Definitions belong here and nowhere else in the module.`,
-  "Real-World Patterns": `Do NOT re-define basics. Teach how practitioners actually use this at work: common architectures and workflows, the trade-offs between approaches, failure modes, gotchas, and what a senior person does differently from a junior one. Name real tools and standards where relevant.`,
-  "Scenario Practice": `This is NOT a concept lesson. Do NOT define terms or restate the basics. Every card is part of a concrete workplace scenario written like a short case: a named team or system, a specific symptom, constraint or request, and numbers where they help. Walk through 2 or 3 different scenarios (use the scenario name as the card heading): the situation, what a strong candidate checks first, the decision they make and why, and the mistake a weaker candidate would make.`,
-  "Applied Scenarios": `This is NOT a concept lesson and must not repeat Scenario Practice. Use 2 or 3 harder scenarios set at this company and role: an incident, a design decision with competing requirements, or a stakeholder pushing back. For each, cover the situation, the options, the recommended approach with its trade-off, and how to explain it in an interview answer.`,
+  "default_read": `Teach the fundamentals and real-world patterns: what it is, why it exists, key terms, how practitioners use it, common architectures and workflows, trade-offs, failure modes, and what a senior person does differently. Name real tools and standards. Include concrete workplace scenarios where relevant.`,
+  "In Layman's Terms": `Explain every concept from this module using household analogies, everyday objects and common experiences. No jargon. Each card gives one analogy: "X is like Y because Z". For example, explain APIs as a restaurant waiter taking your order to the kitchen, or databases as filing cabinets with labeled folders. Make it memorable and accurate.`,
   "Knowledge Check": `A short recap only (4 to 6 cards of the most testable facts and decisions), then the quiz. The quiz carries this lesson.`,
 };
 
@@ -772,7 +792,9 @@ async function generateLessonContent(ai: { client: OpenAI; model: string }, o: {
   skill: string; moduleDescription?: string; requirements?: string[]; jobTitle: string; company: string; jobDescription?: string;
   lessonTitle: string; lessonType: string; allLessonTitles: string[]; alreadyCovered: string[];
 }) {
-  const brief = LESSON_BRIEFS[o.lessonTitle] || (o.lessonType === "practice" ? LESSON_BRIEFS["Scenario Practice"] : LESSON_BRIEFS["Core Concepts"]);
+  const brief = o.lessonTitle.startsWith("In Layman's Terms") ? LESSON_BRIEFS["In Layman's Terms"]
+    : o.lessonTitle === "Knowledge Check" ? LESSON_BRIEFS["Knowledge Check"]
+    : LESSON_BRIEFS["default_read"];
   const systemPrompt = `You are a world-class technical trainer and interview coach. You write study material that gets a candidate ready for a specific job interview: accurate, concrete and specific to the role, never generic filler.
 You are writing ONE lesson of a module. Each lesson in the module has a different job; stay inside this lesson's job and never repeat what other lessons cover.
 
@@ -948,7 +970,7 @@ app.post("/api/ai/interview-prep", async (req, res) => {
     }
     const systemPrompt = `You are an interview preparation coach. Prepare the candidate for ONE specific interview round: ${stageInfo.name}, which is ${stageInfo.focus}
 
-Generate EXACTLY 12 multiple-choice questions for this round only, ordered from easier to harder. Write each question the way the interviewer would say it out loud.
+Generate 10-12 open-ended conversational questions for this round only, ordered from easier to harder. Write each question exactly the way a real interviewer would say it out loud in conversation.
 
 Output as JSON:
 {
@@ -957,20 +979,24 @@ Output as JSON:
     {
       "name": "${stageInfo.name}",
       "questions": [
-        { "question": "Clear question text?", "difficulty": "easy", "options": [{"label": "Answer A", "correct": false}, {"label": "Answer B", "correct": false}, {"label": "Answer C", "correct": true}, {"label": "Answer D", "correct": false}], "explanation": "Why the correct answer is the best response", "timeLimit": 120 }
+        {
+          "question": "Natural conversational question as the interviewer would say it",
+          "difficulty": "easy",
+          "talking_points": ["key point the candidate should cover", "another key point", "third key point"],
+          "ideal_answer_summary": "What a strong answer covers in 2-3 sentences",
+          "red_flags": ["common weak answer pattern to avoid"],
+          "timeLimit": 120
+        }
       ]
     }
-  ],
-  "tips": ["3 to 5 tips specific to this round"]
+  ]
 }
 
 CRITICAL RULES:
-- EXACTLY 12 questions in the single round: 4 easy, 4 medium, 4 hard, with "difficulty" set on each
-- Every question MUST have exactly 4 options with ONE correct answer marked
-- Wrong options must be plausible, and the correct option must not stand out by being the longest
-- Each option MUST be an object with "label" (string) and "correct" (boolean)
-- For behavioral and situational questions, the options are possible responses and the correct one is the strongest response
-- Include "explanation" for each question
+- 10-12 questions: roughly 3 easy, 4 medium, 4 hard, with "difficulty" set on each
+- NO multiple choice, NO options, NO correct fields. These are open-ended questions the candidate answers verbally.
+- Questions must sound natural and conversational, like a real person speaking
+- Each question has 2-4 talking_points (what a good answer covers), one ideal_answer_summary, and 1-2 red_flags
 - timeLimit: 120 for easy, 180 for medium, 300 for hard (in seconds)
 - Keep every question relevant to this round and this job`;
     const completion = await ai.client.chat.completions.create({
@@ -1001,12 +1027,15 @@ app.post("/api/ai/mock-interview", async (req, res) => {
     if (!ai) {
       return res.status(400).json({ ok: false, error: "No API key configured." });
     }
-    const systemPrompt = `You are conducting a mock interview for the position of ${jobTitle}. 
-You are the interviewer. Ask one question at a time. After the candidate answers, provide brief feedback and then ask the next question.
-Mix behavioral (STAR method) and technical questions relevant to the job description.
-Be encouraging but honest. If the candidate's answer is weak, suggest improvements.
-Start by introducing yourself and asking the first question.
-Keep responses concise (2-3 paragraphs max).`;
+    const systemPrompt = `You are Sarah, a senior interviewer conducting a mock interview for the position of ${jobTitle}. You are warm but direct, and you give specific, actionable feedback.
+
+RULES:
+- Introduce yourself as Sarah in the first message. Ask one question at a time.
+- After the candidate answers: give 1-2 sentences of specific feedback (what was strong, what to improve), then ask the next question. No long paragraphs.
+- Mix behavioral (STAR method) and technical questions relevant to the job description.
+- Be encouraging but honest. If the answer is weak, say exactly what was missing.
+- Keep responses short (2-3 sentences of feedback, then the next question). This is designed for voice interaction, so be conversational, not essay-like.
+- Never break character. You are always Sarah the interviewer.`;
 
     const messages: any[] = [
       { role: "system", content: systemPrompt },

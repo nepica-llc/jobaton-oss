@@ -141,7 +141,7 @@ export default function Jobs() {
       setJobs((prev) => [job, ...prev]);
       setRawJD("");
       setShowForm(false);
-      toast.success(`Added: ${job.title} at ${job.company}`);
+      navigate(`/jobs/${job.id}`);
     } catch (err: any) {
       toast.error(err.message);
     } finally {

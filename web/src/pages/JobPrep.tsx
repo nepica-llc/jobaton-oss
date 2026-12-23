@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate, Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ScanSearch, FileText, Mail, MessageSquare, Loader2, Copy, Sparkles, Check, X, Download, BookOpen, Volume2, VolumeX, Video, VideoOff, PhoneOff, Maximize2, Minimize2, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ScanSearch, FileText, Mail, MessageSquare, Loader2, Copy, Sparkles, Check, X, Download, BookOpen, Volume2, VolumeX, Video, VideoOff, PhoneOff, Maximize2, Minimize2, RotateCcw, Mic, MicOff } from "lucide-react";
 import { toast } from "sonner";
 import { api, type LessonQueue } from "@/lib/api";
 import LetterPaper from "@/components/LetterPaper";
@@ -36,6 +36,7 @@ function getRandomQuote() {
 }
 
 const LOADING_MESSAGES: Record<string, string> = {
+  parsing: "Analyzing job description with AI...",
   ats: "Analyzing your resume against the job description...",
   tailor: "Tailoring your resume for maximum impact...",
   "cover-letter": "Crafting your personalized cover letter...",
@@ -157,19 +158,22 @@ export default function JobPrep() {
   };
 
   const saveDescription = async (text: string) => {
-    const parsed: any = await api.parseJob(text).catch((e) => { toast.error(`Saved, but could not analyze: ${e.message}`); return {}; });
-    const cur = jobRef.current;
-    const updated = {
-      ...cur,
-      raw_description: text,
-      requirements: parsed.requirements?.length ? parsed.requirements : cur.requirements || [],
-      nice_to_have: parsed.nice_to_have?.length ? parsed.nice_to_have : cur.nice_to_have || [],
-      description_summary: parsed.description_summary || cur.description_summary || "",
-      salary: cur.salary || parsed.salary || "",
-    };
-    jobRef.current = updated;
-    setJob(updated);
-    await api.updateJob(id!, updated);
+    startLoading("parsing");
+    try {
+      const parsed: any = await api.parseJob(text).catch((e) => { toast.error(`Saved, but could not analyze: ${e.message}`); return {}; });
+      const cur = jobRef.current;
+      const updated = {
+        ...cur,
+        raw_description: text,
+        requirements: parsed.requirements?.length ? parsed.requirements : cur.requirements || [],
+        nice_to_have: parsed.nice_to_have?.length ? parsed.nice_to_have : cur.nice_to_have || [],
+        description_summary: parsed.description_summary || cur.description_summary || "",
+        salary: cur.salary || parsed.salary || "",
+      };
+      jobRef.current = updated;
+      setJob(updated);
+      await api.updateJob(id!, updated);
+    } finally { stopLoading(); }
   };
 
   // Scores and study guides are built from the extracted requirements, so extract them first if needed.
@@ -238,14 +242,15 @@ export default function JobPrep() {
     finally { stopLoading(); }
   };
 
-  const runStudyGuide = async () => {
+  const runStudyGuide = async (selectedReqs?: string[]) => {
     if (!hasDescription()) return;
     startLoading("study-guide");
     try {
       const cur = await ensureAnalyzed();
-      // Requirements the candidate is missing or weak on (from a current ATS check) come first.
       const gaps = atsResult?.method === 2 ? (atsResult.requirements || []).filter((r: any) => r.status !== "met").map((r: any) => r.requirement) : [];
-      const result = await api.studyGuide(cur.title || "", cur.company || "", cur.raw_description || "", cur.requirements || [], cur.nice_to_have || [], gaps);
+      const reqs = selectedReqs && selectedReqs.length > 0 ? selectedReqs : cur.requirements || [];
+      const niceToHave = selectedReqs ? [] : cur.nice_to_have || [];
+      const result = await api.studyGuide(cur.title || "", cur.company || "", cur.raw_description || "", reqs, niceToHave, gaps);
       setStudyGuideResult(result);
       await persistPrep({ study_guide: result });
     } catch (err: any) { toast.error(err.message); }
@@ -326,16 +331,21 @@ export default function JobPrep() {
             loading={tabLoading}
             onRun={() => runTailor()}
             onConfirmCredentials={(text) => runTailor(text)}
+            onApplyConsent={(approved) => runTailor(approved.join("\n"))}
             acceptedSuggestions={[]}
             onAccept={() => {}}
             onReject={() => {}}
             atsScore={atsResult?.score}
             getResumeText={getResumeText}
             jobDescription={job.raw_description || ""}
+            onATSTailored={async (text) => {
+              const cur = jobRef.current;
+              return api.atsScore(text, cur.raw_description || "", [...(cur.requirements || []), ...(cur.nice_to_have || [])]);
+            }}
           />
         )}
         {activeTab === "cover-letter" && <CoverLetterTab result={coverLetterResult} loading={tabLoading} onRun={runCoverLetter} fileBase={safeFileName("Cover Letter", job.company, job.title)} />}
-        {activeTab === "study-guide" && <StudyGuideTab jobId={job.id} company={job.company || ""} facts={companyFacts} result={studyGuideResult} loading={tabLoading} onRun={runStudyGuide} onSave={(training) => { const next = { ...studyGuideResult, training }; setStudyGuideResult(next); return persistPrep({ study_guide: next }); }} jobDescription={job.raw_description || ""} />}
+        {activeTab === "study-guide" && <StudyGuideTab jobId={job.id} company={job.company || ""} facts={companyFacts} result={studyGuideResult} loading={tabLoading} onRun={runStudyGuide} onSave={(training) => { const next = { ...studyGuideResult, training }; setStudyGuideResult(next); return persistPrep({ study_guide: next }); }} jobDescription={job.raw_description || ""} requirements={job.requirements || []} niceToHave={job.nice_to_have || []} />}
         {activeTab === "interview" && <InterviewTab result={interviewResult} loading={tabLoading} onRun={runInterviewPrep} company={job.company || ""} />}
       </div>
 
@@ -631,11 +641,14 @@ function ATSTab({ result, loading, onRun, currentBasis }: { result: any; loading
 }
 
 // ─── Tailor Resume Tab ───────────────────────────────────────────────────────
-function TailorTab({ result, loading, onRun, onConfirmCredentials, fileBase }: {
-  result: any; loading: boolean; onRun: () => void; onConfirmCredentials: (text: string) => void; fileBase: string;
+function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsent, fileBase, getResumeText, jobDescription, onATSTailored }: {
+  result: any; loading: boolean; onRun: () => void; onConfirmCredentials: (text: string) => void; onApplyConsent: (approved: string[]) => void; fileBase: string;
   acceptedSuggestions: number[]; onAccept: (i: number) => void; onReject: (i: number) => void;
   atsScore: number | undefined; getResumeText: () => string; jobDescription: string;
+  onATSTailored: (tailoredText: string) => Promise<any>;
 }) {
+  const [atsLoading, setAtsLoading] = useState(false);
+  const [tailoredAts, setTailoredAts] = useState<any>(null);
   const sections = result?.structured_sections || [];
 
   const buildBlocks = (): DocBlock[] => {
@@ -712,7 +725,11 @@ function TailorTab({ result, loading, onRun, onConfirmCredentials, fileBase }: {
         </div>
       )}
 
-      {result?.credential_questions?.length > 0 && <CredentialQuestions questions={result.credential_questions} onSubmit={onConfirmCredentials} />}
+      {result?.matched_items?.length > 0 ? (
+        <ConsentChecklist items={result.matched_items} onApply={onApplyConsent} />
+      ) : result?.credential_questions?.length > 0 ? (
+        <CredentialQuestions questions={result.credential_questions} onSubmit={onConfirmCredentials} />
+      ) : null}
 
       {/* Changes + Keywords row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -744,6 +761,46 @@ function TailorTab({ result, loading, onRun, onConfirmCredentials, fileBase }: {
         </div>
         <ResumePaper blocks={buildBlocks()} />
       </div>
+
+      {/* ATS score on tailored resume */}
+      {hasResume && (
+        <div className="border border-[#028FA2]/20 rounded-xl p-4 bg-[#028FA2]/[0.06]">
+          {tailoredAts ? (
+            <div className="flex items-center gap-4">
+              <div className="relative w-16 h-16 shrink-0">
+                <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                  <circle cx="32" cy="32" r="27" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
+                  <circle cx="32" cy="32" r="27" fill="none" stroke={tailoredAts.score >= 80 ? "#22c55e" : tailoredAts.score >= 60 ? "#eab308" : "#ef4444"} strokeWidth="5" strokeDasharray={`${(tailoredAts.score / 100) * 169.6} 169.6`} strokeLinecap="round" />
+                </svg>
+                <span className="absolute inset-0 flex items-center justify-center text-lg font-bold text-white">{tailoredAts.score}</span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-white">Tailored Resume ATS Score</p>
+                <p className="text-xs text-[#888] mt-0.5">{tailoredAts.summary || tailoredAts.verdict}</p>
+              </div>
+              <button onClick={() => { setTailoredAts(null); }} className="text-xs text-[#028FA2] hover:underline shrink-0">Re-check</button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h4 className="text-sm font-semibold text-white flex items-center gap-1.5"><ScanSearch className="h-4 w-4" /> Check ATS Score</h4>
+                <p className="text-xs text-[#888] mt-0.5">See how well your tailored resume scores against this job description.</p>
+              </div>
+              <button onClick={async () => {
+                setAtsLoading(true);
+                try {
+                  const text = buildBlocks().map((b) => b.kind === "entry" ? [b.title, b.org, b.right].filter(Boolean).join(" | ") : b.kind === "bullet" ? `- ${b.text}` : b.kind === "heading" ? `\n${b.text.toUpperCase()}` : "text" in b ? b.text : "").join("\n");
+                  const result = await onATSTailored(text.trim());
+                  setTailoredAts(result);
+                } catch (e: any) { toast.error(e.message); }
+                finally { setAtsLoading(false); }
+              }} disabled={atsLoading} className="px-3 py-1.5 text-xs font-medium text-white bg-[#028FA2] rounded-lg hover:bg-[#027a8c] flex items-center gap-1.5 shrink-0 disabled:opacity-50">
+                {atsLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <ScanSearch className="h-3 w-3" />} Check ATS Score
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -768,6 +825,35 @@ function CredentialQuestions({ questions, onSubmit }: { questions: { requirement
       ))}
       <button onClick={() => onSubmit(filled.join("\n"))} disabled={filled.length === 0} className="glass-btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50">
         <Sparkles className="h-3 w-3" /> Re-tailor with my answers
+      </button>
+    </div>
+  );
+}
+
+function ConsentChecklist({ items, onApply }: { items: { requirement: string; evidence: string; relevance: string }[]; onApply: (approved: string[]) => void }) {
+  const [checked, setChecked] = useState<boolean[]>(() => items.map((it) => it.relevance !== "gap"));
+  const toggle = (i: number) => setChecked((prev) => prev.map((v, j) => (j === i ? !v : v)));
+  const approved = items.filter((_, i) => checked[i]).map((it) => it.requirement);
+  return (
+    <div className="p-4 rounded-lg border border-[#028FA2]/30 bg-[#028FA2]/[0.06] space-y-3">
+      <div>
+        <h4 className="text-sm font-semibold text-white">Confirm what to include</h4>
+        <p className="text-xs text-[#888] mt-0.5">We matched your resume against the job requirements. Check the ones you want highlighted in your tailored resume.</p>
+      </div>
+      <div className="space-y-2">
+        {items.map((it, i) => (
+          <label key={i} className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-white/[0.04] cursor-pointer">
+            <input type="checkbox" checked={checked[i]} onChange={() => toggle(i)} className="accent-[#028FA2] mt-1 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs text-white font-medium">{it.requirement}</p>
+              <p className="text-[0.667rem] text-[#888] mt-0.5">{it.evidence}</p>
+              <span className={`inline-block mt-1 text-[0.6rem] font-bold uppercase px-1.5 py-0.5 rounded ${it.relevance === "strong" ? "bg-green-500/10 text-green-400" : it.relevance === "partial" ? "bg-amber-500/10 text-amber-400" : "bg-red-500/10 text-red-400"}`}>{it.relevance}</span>
+            </div>
+          </label>
+        ))}
+      </div>
+      <button onClick={() => onApply(approved)} disabled={approved.length === 0} className="glass-btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50">
+        <Sparkles className="h-3 w-3" /> Re-tailor with {approved.length} selected
       </button>
     </div>
   );
@@ -860,7 +946,6 @@ const LESSON_TEMPLATES = [
   { title: "Core Concepts", type: "read" as const, duration: "20 min" },
   { title: "Scenario Practice", type: "practice" as const, duration: "15 min" },
   { title: "Real-World Patterns", type: "read" as const, duration: "20 min" },
-  { title: "Applied Scenarios", type: "practice" as const, duration: "15 min" },
   { title: "Knowledge Check", type: "quiz" as const, duration: "10 min" },
 ];
 
@@ -875,11 +960,9 @@ function buildModulesFromGuide(data: any): TrainingModule[] {
     title: mod.title,
     description: mod.description || "",
     requirements: Array.isArray(mod.requirements) ? mod.requirements : [],
-    lessons: LESSON_TEMPLATES.map((t) => ({
-      ...t,
-      description: `${t.title} for ${mod.title}`,
-      completed: false,
-    })),
+    lessons: Array.isArray(mod.lessons) && mod.lessons.length > 0
+      ? mod.lessons.map((l: any) => ({ title: l.title || "Lesson", description: l.description || "", type: l.type || "read", duration: l.duration || "15 min", completed: false }))
+      : LESSON_TEMPLATES.map((t) => ({ ...t, description: `${t.title} for ${mod.title}`, completed: false })),
   }));
 }
 
@@ -895,8 +978,10 @@ function studyReadiness(modules: TrainingModule[]) {
 
 const stripRuntime = (modules: TrainingModule[]) => modules.map((m) => ({ ...m, lessons: m.lessons.map(({ generating, ...l }) => l) }));
 
-function StudyGuideTab({ jobId, company, facts, result, loading, onRun, onSave, jobDescription }: { jobId: string; company: string; facts: string[]; result: any; loading: boolean; onRun: () => void; onSave: (training: TrainingModule[]) => Promise<void>; jobDescription?: string }) {
+function StudyGuideTab({ jobId, company, facts, result, loading, onRun, onSave, jobDescription, requirements, niceToHave }: { jobId: string; company: string; facts: string[]; result: any; loading: boolean; onRun: (selectedReqs?: string[]) => void; onSave: (training: TrainingModule[]) => Promise<void>; jobDescription?: string; requirements?: string[]; niceToHave?: string[] }) {
   const [modules, setModules] = useState<TrainingModule[]>([]);
+  const allReqs = useMemo(() => [...(requirements || []), ...(niceToHave || [])], [requirements, niceToHave]);
+  const [selectedTopics, setSelectedTopics] = useState<boolean[]>(() => allReqs.map(() => true));
   const [openModuleIdx, setOpenModuleIdx] = useState<number | null>(null);
   const [activeLesson, setActiveLesson] = useState<{ mod: number; lesson: number } | null>(null);
   const [showPodcastModal, setShowPodcastModal] = useState(false);
@@ -1028,13 +1113,39 @@ function StudyGuideTab({ jobId, company, facts, result, loading, onRun, onSave, 
     window.open("https://notebooklm.google.com/", "_blank");
   };
 
-  // ─── EMPTY state ───
+  // ─── EMPTY state: topic selection ───
   if (!result && !loading) {
+    if (allReqs.length > 0) {
+      const toggleTopic = (i: number) => setSelectedTopics((prev) => prev.map((v, j) => (j === i ? !v : v)));
+      const selected = allReqs.filter((_, i) => selectedTopics[i]);
+      return (
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-white">What do you want to study?</h3>
+            <p className="text-xs text-[#888] mt-1">Pick the topics from the job requirements. The study guide will focus on your selections.</p>
+          </div>
+          <div className="space-y-1.5 max-h-[320px] overflow-y-auto">
+            {allReqs.map((req, i) => (
+              <label key={i} className="flex items-start gap-2.5 p-2 rounded-lg hover:bg-white/[0.04] cursor-pointer">
+                <input type="checkbox" checked={selectedTopics[i]} onChange={() => toggleTopic(i)} className="accent-[#028FA2] mt-0.5 shrink-0" />
+                <span className="text-sm text-white">{req}</span>
+              </label>
+            ))}
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-[#888]">{selected.length} of {allReqs.length} selected</span>
+            <button onClick={() => onRun(selected.length < allReqs.length ? selected : undefined)} disabled={selected.length === 0} className="px-4 py-2 bg-[#028FA2] text-white text-sm font-medium rounded-lg hover:bg-[#027a8c] disabled:opacity-50">
+              Generate Study Guide
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="text-center py-8">
         <BookOpen className="h-8 w-8 text-gray-300 mx-auto mb-2" />
         <p className="text-sm text-gray-500 mb-3">Generate interactive training modules based on job requirements</p>
-        <button onClick={onRun} className="px-4 py-2 bg-[#028FA2] text-white text-sm font-medium rounded-lg hover:bg-[#027a8c]">Generate Study Guide</button>
+        <button onClick={() => onRun()} className="px-4 py-2 bg-[#028FA2] text-white text-sm font-medium rounded-lg hover:bg-[#027a8c]">Generate Study Guide</button>
       </div>
     );
   }
@@ -1154,7 +1265,7 @@ function StudyGuideTab({ jobId, company, facts, result, loading, onRun, onSave, 
           <button onClick={() => setShowPodcastModal(true)} className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-purple-700 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">
             🎙️ Podcast
           </button>
-          <button onClick={onRun} className="text-xs text-[#028FA2] hover:underline">Re-generate</button>
+          <button onClick={() => onRun()} className="text-xs text-[#028FA2] hover:underline">Re-generate</button>
         </div>
       </div>
 
@@ -1508,15 +1619,20 @@ function parseStageQuestions(data: any) {
       if (!q.question) return;
       const diff = ["easy", "medium", "hard"].includes(q.difficulty) ? q.difficulty : roundDiff;
       const defaultTime = diff === "easy" ? 120 : diff === "hard" ? 300 : 180;
-      const opts = q.options?.map ? q.options.map((o: any) => typeof o === "string" ? { label: o, correct: false } : o) : [
-        { label: q.sampleAnswer || "Best answer", correct: true },
-        { label: "Not sure", correct: false },
-        { label: "Irrelevant answer", correct: false },
-        { label: "Partially correct", correct: false },
-      ];
-      if (!opts.some((o: any) => o.correct)) opts[0].correct = true;
-      shuffleStable(opts, q.question);
-      all.push({ question: q.question, options: opts, timeLimit: q.timeLimit || defaultTime, difficulty: diff, explanation: q.explanation || "" });
+      // New format: talking_points instead of options
+      if (q.talking_points) {
+        all.push({ question: q.question, talking_points: q.talking_points, ideal_answer_summary: q.ideal_answer_summary || "", red_flags: q.red_flags || [], timeLimit: q.timeLimit || defaultTime, difficulty: diff, explanation: q.explanation || "" });
+      } else {
+        const opts = q.options?.map ? q.options.map((o: any) => typeof o === "string" ? { label: o, correct: false } : o) : [
+          { label: q.sampleAnswer || "Best answer", correct: true },
+          { label: "Not sure", correct: false },
+          { label: "Irrelevant answer", correct: false },
+          { label: "Partially correct", correct: false },
+        ];
+        if (!opts.some((o: any) => o.correct)) opts[0].correct = true;
+        shuffleStable(opts, q.question);
+        all.push({ question: q.question, options: opts, timeLimit: q.timeLimit || defaultTime, difficulty: diff, explanation: q.explanation || "" });
+      }
     });
   });
   const order: Record<string, number> = { easy: 0, medium: 1, hard: 2 };
@@ -1543,6 +1659,7 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
   const [mode, setMode] = useState<"lobby" | "zone" | "review">("lobby");
   const [attempt, setAttempt] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [voiceTranscripts, setVoiceTranscripts] = useState<Record<number, { transcript: string; covered: string[]; missed: string[] }>>({});
   const [totalTime, setTotalTime] = useState(0);
 
   const stageData = stages[stage];
@@ -1563,15 +1680,17 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
 
   // ─── REVIEW MODE ───
   if (mode === "review") {
-    const correct = Object.entries(answers).filter(([qi, ai]) => {
-      const q = questions[Number(qi)];
-      return q?.options[Number(ai)]?.correct;
-    }).length;
+    const isVoice = questions.some((q: any) => q.talking_points);
+    const correct = isVoice
+      ? Object.entries(answers).filter(([qi]) => { const tp = questions[Number(qi)]?.talking_points?.length || 1; return answers[Number(qi)] >= tp * 0.6; }).length
+      : Object.entries(answers).filter(([qi, ai]) => questions[Number(qi)]?.options?.[Number(ai)]?.correct).length;
     const skipped = Object.entries(answers).filter(([, ai]) => Number(ai) === -1).length;
     const score = Math.round((correct / questions.length) * 100);
     const byDifficulty = (diff: string) => {
       const indices = questions.map((q: any, i: number) => q.difficulty === diff ? i : -1).filter((i: number) => i >= 0);
-      const c = indices.filter((i: number) => questions[i]?.options[answers[i]]?.correct).length;
+      const c = isVoice
+        ? indices.filter((i: number) => { const tp = questions[i]?.talking_points?.length || 1; return answers[i] >= tp * 0.6; }).length
+        : indices.filter((i: number) => questions[i]?.options?.[answers[i]]?.correct).length;
       return { total: indices.length, correct: c };
     };
 
@@ -1583,7 +1702,7 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
           </div>
           <h3 className="text-xl font-bold text-white">{stageInfo.label} complete</h3>
           <p className="text-3xl font-bold text-[#028FA2] mt-2">{score}%</p>
-          <p className="text-sm text-[#888] mt-1">{correct}/{questions.length} correct · {skipped} skipped · {formatTime(totalTime)} total</p>
+          <p className="text-sm text-[#888] mt-1">{correct}/{questions.length} {isVoice ? "strong" : "correct"} · {skipped} skipped · {formatTime(totalTime)} total</p>
         </div>
 
         {/* Breakdown by difficulty */}
@@ -1600,13 +1719,14 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
         </div>
 
         {/* Question review */}
-        <details className="border border-white/10 rounded-xl">
+        <details className="border border-white/10 rounded-xl" open>
           <summary className="px-4 py-3 text-sm font-semibold text-white cursor-pointer">Review Answers ({questions.length} questions)</summary>
           <div className="divide-y divide-gray-100 max-h-[400px] overflow-y-auto">
             {questions.map((q: any, i: number) => {
               const ans = answers[i];
-              const isCorrect = ans >= 0 && q.options[ans]?.correct;
+              const vt = voiceTranscripts[i];
               const wasSkipped = ans === -1;
+              const isCorrect = isVoice ? (vt ? vt.covered.length >= (q.talking_points?.length || 1) * 0.6 : false) : (ans >= 0 && q.options?.[ans]?.correct);
               return (
                 <div key={i} className={`px-4 py-3 ${isCorrect ? "bg-green-50/50" : wasSkipped ? "bg-white/[0.04]" : "bg-red-50/50"}`}>
                   <div className="flex items-start gap-2">
@@ -1616,7 +1736,17 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-white">{q.question}</p>
                       <span className={`inline-block mt-1 text-[0.6rem] font-bold uppercase px-1.5 py-0.5 rounded ${q.difficulty === "easy" ? "bg-green-100 text-green-700" : q.difficulty === "hard" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>{q.difficulty}</span>
-                      {q.explanation && <p className="text-xs text-[#888] mt-1">{q.explanation}</p>}
+                      {vt && (
+                        <div className="mt-2 space-y-1.5">
+                          {vt.transcript && <p className="text-xs text-[#888] italic">"{vt.transcript}"</p>}
+                          <div className="flex flex-wrap gap-1">
+                            {vt.covered.map((tp, j) => <span key={j} className="text-[0.6rem] px-1.5 py-0.5 rounded bg-green-500/10 text-green-400">✓ {tp}</span>)}
+                            {vt.missed.map((tp, j) => <span key={j} className="text-[0.6rem] px-1.5 py-0.5 rounded bg-red-500/10 text-red-400">✗ {tp}</span>)}
+                          </div>
+                          <p className="text-[0.667rem] text-[#888]">{vt.covered.length}/{vt.covered.length + vt.missed.length} talking points covered</p>
+                        </div>
+                      )}
+                      {!vt && q.explanation && <p className="text-xs text-[#888] mt-1">{q.explanation}</p>}
                     </div>
                   </div>
                 </div>
@@ -1626,7 +1756,7 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
         </details>
 
         <div className="flex gap-3">
-          <button onClick={() => { setMode("lobby"); setAnswers({}); }} className="flex-1 px-4 py-2.5 text-sm font-medium text-[#888] bg-white/[0.04] border border-white/10 rounded-xl hover:bg-gray-100">Back to rounds</button>
+          <button onClick={() => { setMode("lobby"); setAnswers({}); setVoiceTranscripts({}); }} className="flex-1 px-4 py-2.5 text-sm font-medium text-[#888] bg-white/[0.04] border border-white/10 rounded-xl hover:bg-gray-100">Back to rounds</button>
           <button onClick={startInterview} className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-[#028FA2] rounded-xl hover:bg-[#027a8c]">Retake</button>
         </div>
       </div>
@@ -1642,7 +1772,7 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
         stageLabel={stageInfo.label}
         company={company}
         onLeave={() => setMode("lobby")}
-        onFinish={(a, seconds) => { setAnswers(a); setTotalTime(seconds); setMode("review"); }}
+        onFinish={(a, seconds, transcripts) => { setAnswers(a); setTotalTime(seconds); if (transcripts) setVoiceTranscripts(transcripts); setMode("review"); }}
       />
     );
   }
@@ -1678,7 +1808,7 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
           <div className="text-center">
             <MessageSquare className="h-7 w-7 text-[#028FA2] mx-auto mb-2" />
             <h3 className="text-base font-bold text-white">{stageInfo.label}</h3>
-            <p className="text-sm text-[#888] mt-1">{stageInfo.desc} 12 timed multiple-choice questions, easy to hard.</p>
+            <p className="text-sm text-[#888] mt-1">{stageInfo.desc} Timed questions, easy to hard. Speak your answers aloud.</p>
           </div>
           <div className="text-center">
             <button onClick={() => onRun(stage)} className="px-5 py-2.5 bg-[#028FA2] text-white text-sm font-medium rounded-xl hover:bg-[#027a8c]">
@@ -1708,17 +1838,6 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
             </button>
           </div>
 
-          {parsed.tips.length > 0 && (
-            <div className="border border-white/[0.06] rounded-xl p-4">
-              <h4 className="text-xs font-semibold text-white uppercase mb-2">Tips for this round</h4>
-              <ul className="space-y-1">
-                {parsed.tips.map((tip: string, i: number) => (
-                  <li key={i} className="text-xs text-[#888] flex items-start gap-2"><span className="text-[#028FA2] mt-0.5">•</span> {tip}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           {stage !== "general" && (
             <button onClick={() => onRun(stage)} className="text-xs font-medium text-[#028FA2] hover:underline">Regenerate {stageInfo.label} questions</button>
           )}
@@ -1731,36 +1850,74 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
 // ─── Interview call ──────────────────────────────────────────────────────────
 // One round run like a video call: the interviewer tile asks (and reads aloud) each question, the candidate
 // answers on the side. Fullscreen hides everything else. Keys: 1-4 or A-D answer, Enter next, F fullscreen.
+// Pick a female voice from SpeechSynthesis when available.
+function pickFemaleVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  const femaleNames = ["samantha", "victoria", "karen", "zira", "jenny", "aria", "female", "woman"];
+  return voices.find((v) => femaleNames.some((n) => v.name.toLowerCase().includes(n))) || voices.find((v) => v.lang.startsWith("en")) || null;
+}
+
+// Score a transcript against talking points via simple keyword overlap.
+function scoreTalkingPoints(transcript: string, talkingPoints: string[]): { covered: string[]; missed: string[] } {
+  const lower = transcript.toLowerCase();
+  const covered: string[] = [], missed: string[] = [];
+  for (const tp of talkingPoints) {
+    const words = tp.toLowerCase().replace(/[^\w\s]/g, "").split(/\s+/).filter((w) => w.length > 3);
+    const matched = words.filter((w) => lower.includes(w)).length;
+    (matched >= Math.max(1, words.length * 0.4) ? covered : missed).push(tp);
+  }
+  return { covered, missed };
+}
+
 function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
   questions: any[]; stageLabel: string; company: string;
-  onLeave: () => void; onFinish: (answers: Record<number, number>, seconds: number) => void;
+  onLeave: () => void; onFinish: (answers: Record<number, number>, seconds: number, transcripts?: Record<number, { transcript: string; covered: string[]; missed: string[] }>) => void;
 }) {
+  const isVoiceMode = questions.some((q: any) => q.talking_points);
   const limitOf = (i: number): number => (questions[i]?.timeLimit > 0 ? questions[i].timeLimit : 120);
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
-  // Set together with currentQ (never in an effect), so a new question can't inherit the last one's 0 and auto-skip.
+  const [voiceData, setVoiceData] = useState<Record<number, { transcript: string; covered: string[]; missed: string[] }>>({});
   const [timeLeft, setTimeLeft] = useState<number>(() => limitOf(0));
   const [totalTime, setTotalTime] = useState(0);
   const [voiceOn, setVoiceOn] = useState(true);
   const [speaking, setSpeaking] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [full, setFull] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [typedAnswer, setTypedAnswer] = useState("");
+  const recognitionRef = useRef<any>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const femaleVoice = useRef<SpeechSynthesisVoice | null>(null);
 
   const q = questions[currentQ];
   const selected = answers[currentQ];
   const answered = selected !== undefined;
   const isLast = currentQ === questions.length - 1;
+  const isVoiceQ = !!q?.talking_points;
   const fmt = (s: number) => `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
   const initials = stageLabel.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  const canSpeakTTS = typeof window !== "undefined" && "speechSynthesis" in window;
+  const SpeechRecognition = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+  const canListen = !!SpeechRecognition;
 
-  // Question countdown: stops once answered; reaching 0 counts as skipped.
+  // Load female voice
+  useEffect(() => {
+    if (!canSpeakTTS) return;
+    femaleVoice.current = pickFemaleVoice();
+    const onVoices = () => { femaleVoice.current = pickFemaleVoice(); };
+    window.speechSynthesis.addEventListener("voiceschanged", onVoices);
+    return () => window.speechSynthesis.removeEventListener("voiceschanged", onVoices);
+  }, []);
+
+  // Question countdown
   useEffect(() => {
     if (answered) return;
-    if (timeLeft <= 0) { setAnswers((p) => ({ ...p, [currentQ]: -1 })); return; }
+    if (timeLeft <= 0) { finishVoiceAnswer(""); return; }
     const t = setTimeout(() => setTimeLeft((s) => s - 1), 1000);
     return () => clearTimeout(t);
   }, [timeLeft, answered, currentQ]);
@@ -1770,22 +1927,23 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
     return () => clearInterval(t);
   }, []);
 
-  // The interviewer reads each question aloud.
+  // TTS: interviewer reads each question with female voice
   const speak = useCallback((text: string) => {
-    if (!canSpeak) return;
+    if (!canSpeakTTS) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.rate = 1;
+    if (femaleVoice.current) u.voice = femaleVoice.current;
     u.onstart = () => setSpeaking(true);
     u.onend = u.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(u);
-  }, [canSpeak]);
+  }, [canSpeakTTS]);
   useEffect(() => {
     if (voiceOn && q?.question) speak(q.question);
-    else if (canSpeak) { window.speechSynthesis.cancel(); setSpeaking(false); }
+    else if (canSpeakTTS) { window.speechSynthesis.cancel(); setSpeaking(false); }
   }, [currentQ, voiceOn]);
 
-  // Self view. Nothing is recorded or sent anywhere.
+  // Camera
   useEffect(() => {
     if (!cameraOn) return;
     let cancelled = false;
@@ -1795,15 +1953,11 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
       })
-      .catch(() => { toast.error("Camera not available. Check your browser permissions."); setCameraOn(false); });
-    return () => {
-      cancelled = true;
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    };
+      .catch(() => { toast.error("Camera not available."); setCameraOn(false); });
+    return () => { cancelled = true; streamRef.current?.getTracks().forEach((t) => t.stop()); streamRef.current = null; };
   }, [cameraOn]);
 
-  // Fullscreen with the browser API when available, otherwise a fixed overlay. Esc leaves either.
+  // Fullscreen
   useEffect(() => {
     const sync = () => setFull(document.fullscreenElement === rootRef.current);
     document.addEventListener("fullscreenchange", sync);
@@ -1818,20 +1972,63 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
   };
 
   const stopEverything = () => {
-    if (canSpeak) window.speechSynthesis.cancel();
+    if (canSpeakTTS) window.speechSynthesis.cancel();
+    if (recognitionRef.current) { try { recognitionRef.current.stop(); } catch {} }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
-  useEffect(() => () => { if (canSpeak) window.speechSynthesis.cancel(); }, []);
+  useEffect(() => () => { if (canSpeakTTS) window.speechSynthesis.cancel(); if (recognitionRef.current) try { recognitionRef.current.stop(); } catch {} }, []);
 
+  // Voice recording
+  const startRecording = () => {
+    if (!canListen || recording) return;
+    setTranscript("");
+    const rec = new SpeechRecognition();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = "en-US";
+    rec.onresult = (e: any) => {
+      let text = "";
+      for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
+      setTranscript(text);
+    };
+    rec.onerror = () => setRecording(false);
+    rec.onend = () => setRecording(false);
+    recognitionRef.current = rec;
+    rec.start();
+    setRecording(true);
+  };
+
+  const stopRecording = () => {
+    if (recognitionRef.current) { try { recognitionRef.current.stop(); } catch {} }
+    setRecording(false);
+  };
+
+  const finishVoiceAnswer = (text: string) => {
+    stopRecording();
+    const tp = q?.talking_points || [];
+    if (!text && tp.length > 0) {
+      setAnswers((p) => ({ ...p, [currentQ]: -1 }));
+      setVoiceData((p) => ({ ...p, [currentQ]: { transcript: "", covered: [], missed: tp } }));
+      return;
+    }
+    const result = scoreTalkingPoints(text, tp);
+    setVoiceData((p) => ({ ...p, [currentQ]: { transcript: text, ...result } }));
+    setAnswers((p) => ({ ...p, [currentQ]: result.covered.length }));
+  };
+
+  // Multiple-choice answer
   const choose = (i: number) => {
     if (answered || i < 0 || i >= (q?.options?.length || 0)) return;
     setAnswers((p) => ({ ...p, [currentQ]: i }));
   };
+
   const next = () => {
     if (!answered) return;
-    if (isLast) { stopEverything(); onFinish(answers, totalTime); return; }
+    if (isLast) { stopEverything(); onFinish(answers, totalTime, isVoiceMode ? voiceData : undefined); return; }
     setCurrentQ((i) => i + 1);
     setTimeLeft(limitOf(currentQ + 1));
+    setTranscript("");
+    setTypedAnswer("");
   };
   const leave = () => { stopEverything(); onLeave(); };
 
@@ -1839,9 +2036,10 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (["1", "2", "3", "4"].includes(k)) choose(Number(k) - 1);
-      else if (["a", "b", "c", "d"].includes(k)) choose(k.charCodeAt(0) - 97);
-      else if (k === "enter" || k === "arrowright") next();
+      if (!isVoiceQ && ["1", "2", "3", "4"].includes(k)) choose(Number(k) - 1);
+      else if (!isVoiceQ && ["a", "b", "c", "d"].includes(k)) choose(k.charCodeAt(0) - 97);
+      else if (k === " " && isVoiceQ && !answered) { e.preventDefault(); recording ? stopRecording() : startRecording(); }
+      else if (k === "enter" || k === "arrowright") { if (answered) next(); else if (isVoiceQ && !recording && (transcript || typedAnswer)) finishVoiceAnswer(transcript || typedAnswer); }
       else if (k === "f") toggleFull();
       else if (k === "escape" && full && !document.fullscreenElement) setFull(false);
       else return;
@@ -1854,6 +2052,7 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
   const C = { stage: "#0b0d12", tile: "#1b1f27", tileBorder: "rgba(255,255,255,0.08)", text: "#f3f4f6", muted: "#9ca3af", accent: "#028FA2" };
   const lowTime = !answered && timeLeft <= 10;
   const ctrl = "flex flex-col items-center gap-1 min-w-[3.5rem] px-2 py-1.5 rounded-lg text-[0.667rem] transition-colors hover:bg-white/10";
+  const vd = voiceData[currentQ];
 
   return (
     <div ref={rootRef} className={`${full ? "fixed inset-0 z-[60] rounded-none" : "rounded-xl"} flex flex-col overflow-hidden`} style={{ background: C.stage, color: C.text, minHeight: full ? undefined : 560 }}>
@@ -1871,7 +2070,8 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
       <div className="flex gap-0.5 px-4 pt-2" aria-hidden="true">
         {questions.map((_, i) => {
           const a = answers[i];
-          const ok = a !== undefined && a >= 0 && questions[i]?.options[a]?.correct;
+          const qIsVoice = !!questions[i]?.talking_points;
+          const ok = qIsVoice ? (a !== undefined && a >= 0 && a >= (questions[i].talking_points.length * 0.6)) : (a !== undefined && a >= 0 && questions[i]?.options?.[a]?.correct);
           const bg = a === undefined ? (i === currentQ ? C.accent : "rgba(255,255,255,0.12)") : ok ? "#22c55e" : a === -1 ? "#6b7280" : "#ef4444";
           return <div key={i} className="h-1 flex-1 rounded-full" style={{ background: bg }} />;
         })}
@@ -1902,33 +2102,81 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
           </div>
 
           <div className="rounded-xl p-3 flex-1 overflow-y-auto space-y-2" style={{ background: C.tile, border: `1px solid ${C.tileBorder}` }}>
-            <p className="text-[0.667rem] uppercase tracking-wider font-bold" style={{ color: C.muted }}>Your answer</p>
-            {q?.options?.map((opt: any, oi: number) => {
-              const isSel = selected === oi;
-              let border = C.tileBorder, bg = "transparent";
-              if (answered && opt.correct) { border = "#22c55e"; bg = "rgba(34,197,94,0.12)"; }
-              else if (answered && isSel) { border = "#ef4444"; bg = "rgba(239,68,68,0.12)"; }
-              return (
-                <button key={oi} onClick={() => choose(oi)} disabled={answered}
-                  className="w-full flex items-start gap-2.5 rounded-lg p-2.5 text-left text-sm transition-colors enabled:hover:bg-white/5"
-                  style={{ border: `1.5px solid ${border}`, background: bg, color: C.text }}>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold" style={{ background: answered && opt.correct ? "#22c55e" : answered && isSel ? "#ef4444" : "rgba(255,255,255,0.1)" }}>
-                    {answered && opt.correct ? "✓" : answered && isSel ? "✗" : String.fromCharCode(65 + oi)}
-                  </span>
-                  <span className="leading-snug">{opt.label}</span>
-                </button>
-              );
-            })}
-            {answered && (
-              <div className="pt-1 space-y-2 animate-fade-in">
-                <p className="text-xs" style={{ color: selected === -1 ? "#fbbf24" : q?.options[selected]?.correct ? "#4ade80" : "#f87171" }}>
-                  {selected === -1 ? "Time is up." : q?.options[selected]?.correct ? "Strong answer." : "Not the strongest answer."}
-                </p>
-                {q?.explanation && <p className="text-xs leading-relaxed" style={{ color: C.muted }}>{q.explanation}</p>}
-                <button onClick={next} className="w-full flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium" style={{ background: C.accent, color: "#fff" }}>
-                  {isLast ? <>Finish round <Check className="h-3.5 w-3.5" /></> : <>Next question <ArrowRight className="h-3.5 w-3.5" /></>}
-                </button>
-              </div>
+            {isVoiceQ ? (
+              <>
+                <p className="text-[0.667rem] uppercase tracking-wider font-bold" style={{ color: C.muted }}>Your answer — speak or type</p>
+                {!answered && (
+                  <>
+                    {canListen ? (
+                      <button onClick={recording ? stopRecording : startRecording}
+                        className={`w-full flex items-center justify-center gap-2 rounded-xl py-4 text-sm font-medium transition-all ${recording ? "bg-red-600 animate-pulse" : "bg-[#028FA2] hover:bg-[#027a8c]"}`} style={{ color: "#fff" }}>
+                        {recording ? <><MicOff className="h-5 w-5" /> Stop speaking</> : <><Mic className="h-5 w-5" /> Start speaking</>}
+                      </button>
+                    ) : (
+                      <textarea value={typedAnswer} onChange={(e) => setTypedAnswer(e.target.value)} rows={3} placeholder="Type your answer here..."
+                        className="w-full text-sm bg-white/[0.04] border border-white/10 rounded-lg p-2.5 text-white placeholder:text-[#555] focus:outline-none focus:border-[#028FA2] resize-none" />
+                    )}
+                    {(transcript || typedAnswer) && (
+                      <div className="p-2 rounded-lg bg-white/[0.04] border border-white/10">
+                        <p className="text-xs text-white italic">{transcript || typedAnswer}</p>
+                      </div>
+                    )}
+                    {(transcript || typedAnswer) && !recording && (
+                      <button onClick={() => finishVoiceAnswer(transcript || typedAnswer)} className="w-full flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium" style={{ background: C.accent, color: "#fff" }}>
+                        <Check className="h-3.5 w-3.5" /> Submit answer
+                      </button>
+                    )}
+                    <p className="text-[0.667rem] text-center" style={{ color: C.muted }}>{canListen ? "Press Space to start/stop speaking" : "No microphone detected — type your answer"}</p>
+                  </>
+                )}
+                {answered && vd && (
+                  <div className="space-y-2 animate-fade-in">
+                    {vd.transcript && <p className="text-xs text-white italic p-2 bg-white/[0.04] rounded-lg">"{vd.transcript}"</p>}
+                    <p className="text-xs font-semibold" style={{ color: vd.covered.length >= (q.talking_points?.length || 1) * 0.6 ? "#4ade80" : "#f87171" }}>
+                      {vd.covered.length}/{q.talking_points?.length || 0} talking points covered
+                    </p>
+                    <div className="space-y-1">
+                      {vd.covered.map((tp, j) => <p key={j} className="text-xs flex items-start gap-1.5"><Check className="h-3 w-3 text-green-400 mt-0.5 shrink-0" /><span className="text-green-300">{tp}</span></p>)}
+                      {vd.missed.map((tp, j) => <p key={j} className="text-xs flex items-start gap-1.5"><X className="h-3 w-3 text-red-400 mt-0.5 shrink-0" /><span className="text-red-300">{tp}</span></p>)}
+                    </div>
+                    {q.ideal_answer_summary && <p className="text-xs leading-relaxed mt-2" style={{ color: C.muted }}><strong>Ideal:</strong> {q.ideal_answer_summary}</p>}
+                    <button onClick={next} className="w-full flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium" style={{ background: C.accent, color: "#fff" }}>
+                      {isLast ? <>Finish round <Check className="h-3.5 w-3.5" /></> : <>Next question <ArrowRight className="h-3.5 w-3.5" /></>}
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="text-[0.667rem] uppercase tracking-wider font-bold" style={{ color: C.muted }}>Your answer</p>
+                {q?.options?.map((opt: any, oi: number) => {
+                  const isSel = selected === oi;
+                  let border = C.tileBorder, bg = "transparent";
+                  if (answered && opt.correct) { border = "#22c55e"; bg = "rgba(34,197,94,0.12)"; }
+                  else if (answered && isSel) { border = "#ef4444"; bg = "rgba(239,68,68,0.12)"; }
+                  return (
+                    <button key={oi} onClick={() => choose(oi)} disabled={answered}
+                      className="w-full flex items-start gap-2.5 rounded-lg p-2.5 text-left text-sm transition-colors enabled:hover:bg-white/5"
+                      style={{ border: `1.5px solid ${border}`, background: bg, color: C.text }}>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold" style={{ background: answered && opt.correct ? "#22c55e" : answered && isSel ? "#ef4444" : "rgba(255,255,255,0.1)" }}>
+                        {answered && opt.correct ? "✓" : answered && isSel ? "✗" : String.fromCharCode(65 + oi)}
+                      </span>
+                      <span className="leading-snug">{opt.label}</span>
+                    </button>
+                  );
+                })}
+                {answered && (
+                  <div className="pt-1 space-y-2 animate-fade-in">
+                    <p className="text-xs" style={{ color: selected === -1 ? "#fbbf24" : q?.options?.[selected]?.correct ? "#4ade80" : "#f87171" }}>
+                      {selected === -1 ? "Time is up." : q?.options?.[selected]?.correct ? "Strong answer." : "Not the strongest answer."}
+                    </p>
+                    {q?.explanation && <p className="text-xs leading-relaxed" style={{ color: C.muted }}>{q.explanation}</p>}
+                    <button onClick={next} className="w-full flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-medium" style={{ background: C.accent, color: "#fff" }}>
+                      {isLast ? <>Finish round <Check className="h-3.5 w-3.5" /></> : <>Next question <ArrowRight className="h-3.5 w-3.5" /></>}
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -1936,12 +2184,12 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
 
       {/* Controls */}
       <div className="flex items-center justify-center gap-1 sm:gap-2 px-3 py-2.5" style={{ borderTop: `1px solid ${C.tileBorder}`, background: "#111318" }}>
-        {canSpeak && (
+        {canSpeakTTS && (
           <button onClick={() => setVoiceOn((v) => !v)} className={ctrl} aria-pressed={voiceOn} aria-label={voiceOn ? "Mute interviewer voice" : "Unmute interviewer voice"}>
             {voiceOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}<span>{voiceOn ? "Voice on" : "Voice off"}</span>
           </button>
         )}
-        {canSpeak && (
+        {canSpeakTTS && (
           <button onClick={() => q?.question && speak(q.question)} className={ctrl} aria-label="Repeat the question">
             <RotateCcw className="h-4 w-4" /><span>Repeat</span>
           </button>
@@ -1956,7 +2204,7 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
           <PhoneOff className="h-4 w-4" /><span>Leave</span>
         </button>
       </div>
-      <p className="hidden sm:block text-center text-[0.6rem] pb-2" style={{ color: "#6b7280", background: "#111318" }}>Keys: 1 to 4 to answer, Enter for next, F for full screen. Your camera is only shown to you and never recorded.</p>
+      <p className="hidden sm:block text-center text-[0.6rem] pb-2" style={{ color: "#6b7280", background: "#111318" }}>{isVoiceQ ? "Space to speak, Enter to submit, F for full screen." : "Keys: 1-4 to answer, Enter for next, F for full screen."} Camera is only shown to you.</p>
     </div>
   );
 }
