@@ -21,8 +21,10 @@ const HOST = process.env.HOST || "127.0.0.1";
 const safeDirName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "Untitled";
 
 function csvEscape(val: string): string {
-  if (/[,"\n\r]/.test(val)) return `"${val.replace(/"/g, '""')}"`;
-  return val;
+  let s = val;
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (/[,"\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
 }
 
 async function textToDocx(text: string): Promise<Buffer> {
@@ -77,6 +79,12 @@ async function syncAll(folder: string, profileId: string): Promise<{ jobs: numbe
 // UI is served same-origin (Vite proxy in dev, static in Docker), so cross-origin is off unless CORS_ORIGIN is set.
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") ?? false }));
 app.use(express.json({ limit: "10mb" }));
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 
 // ---------------------------------------------------------------------------
 // Active profile: the web app sends X-Profile-Id; data routes are scoped to it.
@@ -1147,7 +1155,10 @@ app.post("/api/sync", async (req, res) => {
 // Serve frontend in production
 // ---------------------------------------------------------------------------
 app.use("/api", (err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  res.status(err.message === "Not found" ? 404 : 500).json({ ok: false, error: err.message });
+  const status = err.message === "Not found" ? 404 : 500;
+  const safe = status === 404 ? "Not found" : "Internal server error";
+  if (status === 500) console.error("[api]", err);
+  res.status(status).json({ ok: false, error: safe });
 });
 
 if (process.env.NODE_ENV === "production") {
