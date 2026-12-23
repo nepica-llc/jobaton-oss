@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Briefcase, Plus, Trash2, X, ExternalLink, Loader2, Sparkles, ArrowRight, Search, AlertCircle, User, FileText, LayoutGrid, List, ScanSearch, BookOpen, MessageSquare, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 const STATUSES = [
   { key: "saved", label: "Saved", color: "bg-white/[0.04] text-[#888] border border-white/10" },
@@ -149,16 +150,17 @@ export default function Jobs() {
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const askDelete = (e: React.MouseEvent, id: string) => { e.stopPropagation(); setDeleteTarget(id); };
+  const confirmDelete = useCallback(async () => {
+    if (!deleteTarget) return;
     try {
-      await api.deleteJob(id);
-      setJobs((prev) => prev.filter((j) => j.id !== id));
+      await api.deleteJob(deleteTarget);
+      setJobs((prev) => prev.filter((j) => j.id !== deleteTarget));
       toast.success("Job removed");
-    } catch (err: any) {
-      toast.error(err.message);
-    }
-  };
+    } catch (err: any) { toast.error(err.message); }
+    setDeleteTarget(null);
+  }, [deleteTarget]);
 
   const handleStatusChange = async (e: React.ChangeEvent<HTMLSelectElement>, job: Job) => {
     e.stopPropagation();
@@ -418,7 +420,7 @@ export default function Jobs() {
                       >
                         {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                       </select>
-                      <button onClick={(e) => handleDelete(e, job.id)} className="p-1 text-[#555] hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
+                      <button onClick={(e) => askDelete(e, job.id)} className="p-1 text-[#555] hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
@@ -495,7 +497,7 @@ export default function Jobs() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-1">
-                              <button onClick={(e) => handleDelete(e, job.id)} className="p-1 text-[#555] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
+                              <button onClick={(e) => askDelete(e, job.id)} className="p-1 text-[#555] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
                               <ArrowRight className="h-3.5 w-3.5 text-[#555] group-hover:text-[#028FA2] transition-colors" />
@@ -612,6 +614,7 @@ export default function Jobs() {
           )}
         </div>
       )}
+      <ConfirmDialog open={!!deleteTarget} title="Delete job?" description="This job, its study guide and all generated lessons will be permanently removed." onConfirm={confirmDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }

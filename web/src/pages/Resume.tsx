@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Upload, Plus, Trash2, FileText, Download, Sparkles, Loader2, Check, X, LayoutGrid, List, Linkedin } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { type ResumeData, emptyResume, extractTextFromPdf, parseResumeText, generateResumeName } from "@/lib/resumeImport";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 const RESUME_TIPS = [
   "Start each bullet with a strong verb and end it with a measurable result.",
@@ -102,16 +103,18 @@ export default function Resume() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const askDelete = (id: string) => setDeleteTarget(id);
+  const confirmDelete = useCallback(async () => {
+    if (!deleteTarget) return;
     try {
-      await api.deleteResume(id);
-      setResumes((prev) => prev.filter((r) => r.id !== id));
-      if (active?.id === id) setActive(null);
+      await api.deleteResume(deleteTarget);
+      setResumes((prev) => prev.filter((r) => r.id !== deleteTarget));
+      if (active?.id === deleteTarget) setActive(null);
       toast.success("Resume deleted");
-    } catch (err: any) {
-      toast.error(err.message);
-    }
-  };
+    } catch (err: any) { toast.error(err.message); }
+    setDeleteTarget(null);
+  }, [deleteTarget, active]);
 
   const handleAIGenerate = async () => {
     if (!active?.rawText) {
@@ -227,7 +230,7 @@ export default function Resume() {
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#028FA2]/10">
                     <FileText className="h-5 w-5 text-[#028FA2]" />
                   </div>
-                  <button onClick={(e) => { e.stopPropagation(); handleDelete(r.id!); }} className="p-1.5 text-[#555] hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100">
+                  <button onClick={(e) => { e.stopPropagation(); askDelete(r.id!); }} className="p-1.5 text-[#555] hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -272,7 +275,7 @@ export default function Resume() {
                       <td className="px-4 py-3 text-xs text-[#555]">{r.experience?.length || 0} positions</td>
                       <td className="px-4 py-3 text-xs text-[#555]">{r.skills?.length || 0}</td>
                       <td className="px-4 py-3">
-                        <button onClick={(e) => { e.stopPropagation(); handleDelete(r.id!); }} className="p-1 text-[#555] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
+                        <button onClick={(e) => { e.stopPropagation(); askDelete(r.id!); }} className="p-1 text-[#555] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </td>
@@ -672,6 +675,7 @@ export default function Resume() {
           </div>
         </div>
       </div>
+      <ConfirmDialog open={!!deleteTarget} title="Delete resume?" description="This resume will be permanently removed." onConfirm={confirmDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }
