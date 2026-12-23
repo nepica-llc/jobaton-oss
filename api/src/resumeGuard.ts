@@ -39,10 +39,18 @@ export function guardTailoredResume(sections: any[], resumeText: string): { sect
       });
       return { ...sec, lines };
     }
+    if (sec?.type === "experience" && Array.isArray(sec.entries)) {
+      const entries = sec.entries.filter((e: any) => {
+        const ok = grounded(e.org || e.company || "", source);
+        if (!ok) removed.push([e.title, e.org || e.company].filter(Boolean).join(", "));
+        return ok;
+      });
+      return { ...sec, entries };
+    }
     if (sec?.type === "skills" && Array.isArray(sec.lines) && sec.lines.length > 3 && sec.lines.every((l: string) => !String(l).includes(":") && !String(l).includes(","))) {
       return { ...sec, lines: [`Skills: ${sec.lines.join(", ")}`] };
     }
     return sec;
   });
-  return { sections: out.filter((s) => !(s?.type === "education" || s?.type === "certifications") || (s.entries?.length || s.lines?.length)), removed };
+  return { sections: out.filter((s) => !(s?.type === "education" || s?.type === "certifications" || s?.type === "experience") || (s.entries?.length || s.lines?.length)), removed };
 }

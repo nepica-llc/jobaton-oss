@@ -2,6 +2,8 @@ import { test, expect } from "vitest";
 import { guardTailoredResume } from "./resumeGuard.js";
 
 const resume = `Jane Doe
+EXPERIENCE
+Senior Engineer, Acme Corp, 2018-Present
 EDUCATION
 B.S. Computer Science, University of Texas at Austin, 2015
 CERTIFICATIONS
@@ -28,6 +30,27 @@ test("guardTailoredResume: keeps real credentials, removes invented ones", () =>
   expect(sections[2].lines).toEqual(["Skills: Okta, SAML, SCIM, Python"]); // single skills grouped
   expect(sections[3].type).toBe("projects"); // other sections untouched
   expect(removed.length).toBe(3);
+});
+
+test("guardTailoredResume: drops fabricated experience, keeps real employer", () => {
+  const { sections, removed } = guardTailoredResume(
+    [{ type: "experience", name: "EXPERIENCE", entries: [
+      { title: "Senior Engineer", org: "Acme Corp", bullets: [] },
+      { title: "CTO", org: "FakeStartup Inc", bullets: [] },
+    ] }],
+    resume,
+  );
+  expect(sections[0].entries.length).toBe(1);
+  expect(sections[0].entries[0].org).toBe("Acme Corp");
+  expect(removed).toContain("CTO, FakeStartup Inc");
+});
+
+test("guardTailoredResume: empty experience section removed", () => {
+  const { sections } = guardTailoredResume(
+    [{ type: "experience", name: "EXPERIENCE", entries: [{ title: "VP", org: "Nowhere LLC", bullets: [] }] }],
+    resume,
+  );
+  expect(sections.length).toBe(0);
 });
 
 test("guardTailoredResume: empty section removed rather than shown as bare heading", () => {
