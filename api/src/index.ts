@@ -378,7 +378,10 @@ app.get("/api/jobspy/search", async (req, res) => {
     if (req.query.site_name) params.set("site_name", req.query.site_name as string);
     if (req.query.force_refresh) params.set("force_refresh", req.query.force_refresh as string);
 
-    const response = await fetch(`${jobspyUrl}/search?${params.toString()}`);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const response = await fetch(`${jobspyUrl}/search?${params.toString()}`, { signal: ctrl.signal });
+    clearTimeout(timer);
     const data = await response.json();
     res.json({ ok: true, ...data });
   } catch (err: any) {
