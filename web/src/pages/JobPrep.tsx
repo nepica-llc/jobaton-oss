@@ -96,6 +96,7 @@ export default function JobPrep() {
           if (p.interview) setInterviewResult(p.interview);
           if (p.study_guide) setStudyGuideResult(p.study_guide);
           if (p.resume_id) setSelectedResumeId(p.resume_id);
+          if (p.tailor) setConsentApplied(true);
         }
       })
       .catch(() => navigate("/jobs"))
@@ -677,7 +678,7 @@ function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsen
     return safeFileName(name, "Resume", fileBase);
   };
   const hasResume = sections.length > 0 || !!result?.tailored_resume;
-  const onPDF = () => { if (!hasResume) return; try { exportPDF(resumeName(), buildBlocks()); } catch (e: any) { toast.error(e.message); } };
+  const onPDF = () => { if (!hasResume) return; toast.info("Your browser's print dialog will open — choose \"Save as PDF\" as the destination."); try { exportPDF(resumeName(), buildBlocks()); } catch (e: any) { toast.error(e.message); } };
   const onWord = () => { if (hasResume) downloadWord(resumeName(), buildBlocks()).catch((e) => toast.error(e.message)); };
 
   const copyToClipboard = () => {
@@ -711,8 +712,8 @@ function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsen
           <button onClick={onWord} className="glass-btn-primary flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md" title="Download as Word document (.docx)">
             <Download className="h-3 w-3" /> Download
           </button>
-          <button onClick={onPDF} className="glass-btn flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md" title="Print or save as PDF via browser print dialog">
-            <Download className="h-3 w-3" /> Print/PDF
+          <button onClick={onPDF} className="glass-btn flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md" title="Save as PDF via browser print dialog">
+            <Download className="h-3 w-3" /> PDF
           </button>
           <button onClick={onRun} className="glass-btn flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md">Re-generate</button>
         </div>
@@ -902,7 +903,7 @@ function CoverLetterTab({ result, loading, onRun, fileBase }: { result: string; 
           <button onClick={() => { navigator.clipboard.writeText(result); toast.success("Copied!"); }} className="glass-btn flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md">
             <Copy className="h-3.5 w-3.5" /> Copy
           </button>
-          <button onClick={() => { try { exportPDF(fileBase, textToBlocks(result)); } catch (e: any) { toast.error(e.message); } }} className="glass-btn-primary flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md" title="Opens the print dialog. Choose Save as PDF.">
+          <button onClick={() => { toast.info("Your browser's print dialog will open — choose \"Save as PDF\" as the destination."); try { exportPDF(fileBase, textToBlocks(result)); } catch (e: any) { toast.error(e.message); } }} className="glass-btn-primary flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md" title="Save as PDF via browser print dialog">
             <Download className="h-3.5 w-3.5" /> PDF
           </button>
           <button onClick={() => downloadWord(fileBase, textToBlocks(result)).catch((e) => toast.error(e.message))} className="glass-btn-primary flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md" title="Editable Word document (.docx)">
@@ -948,9 +949,9 @@ const LESSON_TEMPLATES = [
 function buildModulesFromGuide(data: any): TrainingModule[] {
   // Saved progress (lesson content, scores, completion) wins over the bare outline.
   if (Array.isArray(data?.training) && data.training.length > 0) {
-    return data.training.map((m: TrainingModule) => ({ ...m, lessons: m.lessons.map((l) => ({ ...l, generating: false })) }));
+    return data.training.filter((m: TrainingModule) => !DEG_CERT_RE.test(m.title || m.skill)).map((m: TrainingModule) => ({ ...m, lessons: m.lessons.map((l) => ({ ...l, generating: false })) }));
   }
-  const modules = (data?.modules || []).slice(0, 10).filter((m: any) => m?.title);
+  const modules = (data?.modules || []).slice(0, 10).filter((m: any) => m?.title && !DEG_CERT_RE.test(m.title));
   return modules.map((mod: any) => ({
     skill: mod.title,
     title: mod.title,

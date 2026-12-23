@@ -243,8 +243,14 @@ export default function Jobs() {
       const result = await api.jobspySearch(term, loc, 20, forceRefresh);
       setJobspyResults(result.jobs || []);
       setJobspyCached(result.cached || false);
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch {
+      // JobSpy Docker service unavailable — fall back to AI-powered search
+      try {
+        const aiResults = await api.searchJobs({ title: term, location: loc, skills: profile?.skills || "", experience: profile?.experience || "", preferences: "" });
+        const mapped = (aiResults || []).map((r: any) => ({ title: r.title || "", company: r.company || "", location: r.location || loc, url: r.url || "", description: r.description || "", site: "AI" }));
+        setJobspyResults(mapped);
+        setJobspyCached(false);
+      } catch (e2: any) { toast.error(e2.message || "Job search failed"); }
     } finally {
       setSearching(false);
     }

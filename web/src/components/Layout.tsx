@@ -1,5 +1,8 @@
+import { useState, useEffect } from "react";
 import { NavLink, Outlet, Link } from "react-router-dom";
-import { FileText, Settings, Briefcase, User, ClipboardList, LayoutDashboard, Crown } from "lucide-react";
+import { FileText, Settings, Briefcase, User, ClipboardList, LayoutDashboard, Crown, FolderSync, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
 import ProfileSwitcher from "./ProfileSwitcher";
 import Onboarding from "./Onboarding";
 
@@ -10,6 +13,23 @@ const nav = [
   { to: "/profile", icon: User, label: "Profile" },
   { to: "/settings", icon: Settings, label: "Settings" },
 ];
+
+function SyncButton() {
+  const [hasFolder, setHasFolder] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  useEffect(() => { api.getSettings().then((s: any) => setHasFolder(!!s?.sync_folder)).catch(() => {}); }, []);
+  if (!hasFolder) return null;
+  return (
+    <button
+      onClick={async () => { setSyncing(true); try { const r = await api.sync(); toast.success(`Synced ${r.jobs} jobs, ${r.resumes} resumes, ${r.coverLetters} cover letters`); } catch (e: any) { toast.error(e.message || "Sync failed"); } finally { setSyncing(false); } }}
+      disabled={syncing}
+      title="Sync to local folder"
+      className="p-1.5 rounded-md text-[#888] hover:text-white hover:bg-white/[0.06] transition-all disabled:opacity-50"
+    >
+      {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderSync className="h-4 w-4" />}
+    </button>
+  );
+}
 
 export default function Layout() {
   return (
@@ -46,6 +66,7 @@ export default function Layout() {
               ))}
             </nav>
 
+            <SyncButton />
             <ProfileSwitcher />
 
             <a

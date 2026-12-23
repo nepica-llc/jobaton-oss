@@ -53,10 +53,12 @@ async function syncAll(folder: string, profileId: string): Promise<{ jobs: numbe
   fs.mkdirSync(folder, { recursive: true });
   const jobs = getJobsByStatus(profileId);
   // CSV tracker
-  const header = ["Title", "Company", "Location", "Status", "ATS Score", "URL", "Date Added", "Last Updated"].map(csvEscape).join(",");
+  const header = ["Title", "Company", "Location", "Status", "ATS Score", "Resume Tailored", "Cover Letter", "Study Guide", "Interview Prep", "URL", "Date Added", "Last Updated"].map(csvEscape).join(",");
   const rows = jobs.map(j => {
-    const score = j.prep_data?.ats?.score ?? "";
-    return [j.title || "", j.company || "", j.location || "", j.status || "", String(score), j.url || "", j.created_at || "", j.updated_at || ""].map(csvEscape).join(",");
+    const p = j.prep_data || {};
+    const score = p.ats?.score ?? "";
+    const yn = (v: any) => v ? "Yes" : "No";
+    return [j.title || "", j.company || "", j.location || "", j.status || "", String(score), yn(p.tailor), yn(p.cover_letter), yn(p.study_guide), yn(p.interview), j.url || "", j.created_at || "", j.updated_at || ""].map(csvEscape).join(",");
   });
   fs.writeFileSync(path.join(folder, "Job Tracker.csv"), [header, ...rows].join("\n"), "utf-8");
   // Docx files
