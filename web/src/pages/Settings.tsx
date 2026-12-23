@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Key, Save, CheckCircle, AlertCircle, Loader2 } from "lucide-react";
+import { Key, Save, CheckCircle, AlertCircle, Loader2, FolderSync } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 
@@ -53,6 +53,10 @@ export default function SettingsPage() {
   const [activeProvider, setActiveProvider] = useState("openai");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [syncFolder, setSyncFolder] = useState("");
+  const [syncFolderSaved, setSyncFolderSaved] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<any>(null);
 
   useEffect(() => {
     api.getSettings().then((s: any) => {
@@ -63,6 +67,7 @@ export default function SettingsPage() {
       }
       setMaskedKeys(masked);
       setActiveProvider(s.active_provider || "openai");
+      if (s.sync_folder) { setSyncFolder(s.sync_folder); setSyncFolderSaved(true); }
       setLoading(false);
     }).catch(() => setLoading(false));
   }, []);
@@ -103,6 +108,25 @@ export default function SettingsPage() {
     } catch (err: any) {
       toast.error(err.message);
     }
+  };
+
+  const handleSaveSyncFolder = async () => {
+    try {
+      await api.saveSettings({ sync_folder: syncFolder });
+      setSyncFolderSaved(true);
+      toast.success("Sync folder saved!");
+    } catch (err: any) { toast.error(err.message); }
+  };
+
+  const handleSync = async () => {
+    setSyncing(true);
+    setSyncResult(null);
+    try {
+      const result = await api.sync();
+      setSyncResult(result);
+      toast.success("Files synced to local folder!");
+    } catch (err: any) { toast.error(err.message); }
+    finally { setSyncing(false); }
   };
 
   if (loading) {
@@ -209,6 +233,43 @@ export default function SettingsPage() {
           </a>
           . Keys are stored locally on the server and never sent to third parties.
         </p>
+      </div>
+
+      {/* Local Sync */}
+      <div className="glass-card rounded-lg p-6 mt-6">
+        <div className="flex items-center gap-2 mb-1">
+          <FolderSync className="h-5 w-5 text-[#028FA2]" />
+          <h2 className="text-lg font-semibold text-white">Local Sync</h2>
+        </div>
+        <p className="text-xs text-[#888] mb-4">Export your job tracker, tailored resumes, and cover letters to a local folder.</p>
+
+        <label className="block text-xs font-medium text-[#888] mb-1.5">Sync Folder Path</label>
+        <div className="flex gap-2 mb-3">
+          <input
+            type="text"
+            value={syncFolder}
+            onChange={(e) => setSyncFolder(e.target.value)}
+            placeholder="e.g. C:\Users\you\Documents\Jobaton"
+            className="glass-input flex-1 px-3 py-2 rounded-lg text-sm"
+          />
+          <button onClick={handleSaveSyncFolder} disabled={!syncFolder.trim()} className="glass-btn flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-md disabled:opacity-50">
+            <Save className="h-3.5 w-3.5" /> Save
+          </button>
+        </div>
+
+        <button onClick={handleSync} disabled={syncing || !syncFolderSaved} className="glass-btn-primary flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg disabled:opacity-50 w-full justify-center">
+          {syncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderSync className="h-4 w-4" />}
+          {syncing ? "Syncing..." : "Sync Now"}
+        </button>
+
+        {syncResult && (
+          <div className="mt-3 px-3 py-2 bg-green-500/10 border border-green-500/20 rounded-lg text-sm text-green-400 flex items-center gap-2">
+            <CheckCircle className="h-4 w-4" />
+            Synced {syncResult.jobs} jobs, {syncResult.resumes} resumes, {syncResult.coverLetters} cover letters
+          </div>
+        )}
+
+        <p className="mt-3 text-[0.667rem] text-[#555]">Folder structure: Job Tracker.csv, [Company] - [Title]/Tailored Resume.docx, Cover Letter.docx</p>
       </div>
     </div>
   );

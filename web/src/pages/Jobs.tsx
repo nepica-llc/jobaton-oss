@@ -117,7 +117,7 @@ export default function Jobs() {
   };
 
   const SortIcon = ({ col }: { col: SortKey }) => {
-    if (sortKey !== col) return <ChevronUp className="h-3 w-3 text-gray-300" />;
+    if (sortKey !== col) return <ChevronUp className="h-3 w-3 text-[#555]" />;
     return sortDir === "asc" ? <ChevronUp className="h-3 w-3 text-[#028FA2]" /> : <ChevronDown className="h-3 w-3 text-[#028FA2]" />;
   };
 
@@ -141,7 +141,7 @@ export default function Jobs() {
       setJobs((prev) => [job, ...prev]);
       setRawJD("");
       setShowForm(false);
-      toast.success(`Added: ${job.title} at ${job.company}`);
+      navigate(`/jobs/${job.id}`);
     } catch (err: any) {
       toast.error(err.message);
     } finally {
@@ -243,8 +243,14 @@ export default function Jobs() {
       const result = await api.jobspySearch(term, loc, 20, forceRefresh);
       setJobspyResults(result.jobs || []);
       setJobspyCached(result.cached || false);
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch {
+      // JobSpy Docker service unavailable — fall back to AI-powered search
+      try {
+        const aiResults = await api.searchJobs({ title: term, location: loc, skills: profile?.skills || "", experience: profile?.experience || "", preferences: "" });
+        const mapped = (aiResults || []).map((r: any) => ({ title: r.title || "", company: r.company || "", location: r.location || loc, url: r.url || "", description: r.description || "", site: "AI" }));
+        setJobspyResults(mapped);
+        setJobspyCached(false);
+      } catch (e2: any) { toast.error(e2.message || "Job search failed"); }
     } finally {
       setSearching(false);
     }
@@ -304,9 +310,10 @@ export default function Jobs() {
         </button>
       </div>
 
-      {/* Add Job - paste JD with resume selector */}
+      {/* Add Job modal - blocks interaction while parsing */}
       {showForm && (
-        <div className="glass-card rounded-lg p-5 mb-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={() => !parsing && setShowForm(false)}>
+        <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#141414] p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#028FA2]" />
@@ -357,6 +364,7 @@ export default function Jobs() {
             </button>
           </div>
         </div>
+        </div>
       )}
 
       {/* ─── VIEW: My Jobs ─── */}
@@ -386,7 +394,7 @@ export default function Jobs() {
 
           {filteredJobs.length === 0 ? (
             <div className="glass-card flex flex-col items-center justify-center rounded-lg p-12">
-              <Briefcase className="h-10 w-10 text-gray-300 mb-2" />
+              <Briefcase className="h-10 w-10 text-[#555] mb-2" />
               <p className="text-sm text-[#555]">{searchQuery ? "No jobs match your search." : filterStatus === "all" ? "No jobs tracked yet. Click 'Add Job' to paste a requirement." : `No jobs with status "${filterStatus}".`}</p>
             </div>
           ) : jobViewMode === "tile" ? (
@@ -410,7 +418,7 @@ export default function Jobs() {
                       >
                         {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                       </select>
-                      <button onClick={(e) => handleDelete(e, job.id)} className="p-1 text-gray-300 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
+                      <button onClick={(e) => handleDelete(e, job.id)} className="p-1 text-[#555] hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
@@ -459,7 +467,7 @@ export default function Jobs() {
                             <div className="flex items-center gap-2 min-w-0">
                               <span className="text-sm font-semibold text-white truncate max-w-[240px] group-hover:text-[#028FA2] transition-colors">{job.title}</span>
                               {job.url && (
-                                <a href={job.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-gray-300 hover:text-[#028FA2] shrink-0">
+                                <a href={job.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-[#555] hover:text-[#028FA2] shrink-0">
                                   <ExternalLink className="h-3 w-3" />
                                 </a>
                               )}
@@ -483,14 +491,14 @@ export default function Jobs() {
                           <td className="px-4 py-3">
                             {prep.ats?.method === 2 && prep.ats?.score ? (
                               <span className={`text-xs font-bold ${prep.ats.score >= 80 ? "text-green-600" : prep.ats.score >= 60 ? "text-amber-600" : "text-red-600"}`}>{prep.ats.score}%</span>
-                            ) : <span className="text-xs text-gray-300">-</span>}
+                            ) : <span className="text-xs text-[#555]">-</span>}
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-1">
-                              <button onClick={(e) => handleDelete(e, job.id)} className="p-1 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
+                              <button onClick={(e) => handleDelete(e, job.id)} className="p-1 text-[#555] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
-                              <ArrowRight className="h-3.5 w-3.5 text-gray-300 group-hover:text-[#028FA2] transition-colors" />
+                              <ArrowRight className="h-3.5 w-3.5 text-[#555] group-hover:text-[#028FA2] transition-colors" />
                             </div>
                           </td>
                         </tr>

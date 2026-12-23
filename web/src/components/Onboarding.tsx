@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Upload, Loader2, Compass, X } from "lucide-react";
+import { Upload, Loader2, Compass, X, Settings } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { extractTextFromPdf, parseResumeText, generateResumeName, profileFromResume } from "@/lib/resumeImport";
@@ -31,7 +31,7 @@ const STEPS: Step[] = [
 
 export default function Onboarding() {
   const navigate = useNavigate();
-  const [phase, setPhase] = useState<"none" | "upload" | "offer">("none");
+  const [phase, setPhase] = useState<"none" | "setup" | "upload" | "offer">("none");
   const [aiReady, setAiReady] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [filledFrom, setFilledFrom] = useState("");
@@ -54,7 +54,10 @@ export default function Onboarding() {
       setAiReady(health?.ai !== false);
       // A tour closed by leaving the page leaves its sample job behind.
       (jobs || []).filter(isDemoJob).forEach((j: any) => api.deleteJob(j.id).catch(() => {}));
-      if (!profile?.onboarded) setPhase(resumes?.length ? "offer" : "upload");
+      if (!profile?.onboarded) {
+        if (health?.ai === false) setPhase("setup");
+        else setPhase(resumes?.length ? "offer" : "upload");
+      }
     });
   }, []);
 
@@ -125,38 +128,42 @@ export default function Onboarding() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
       <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#141414] p-6 shadow-2xl">
-        {phase === "upload" ? (
+        {phase === "setup" ? (
+          <>
+            <h2 id="onboarding-title" className="text-lg font-semibold text-white">Welcome to Jobaton</h2>
+            <p className="mt-2 text-sm text-[#aaa]">To get started, add your AI provider key. Every tool — resume parsing, ATS scoring, tailoring, cover letters, study guides, and interview prep — runs through it.</p>
+            <button
+              onClick={() => { navigate("/settings"); }}
+              className="glass-btn-primary mt-5 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg"
+            >
+              <Settings className="h-4 w-4" /> Add API Key in Settings
+            </button>
+            <button onClick={() => { fetch("/api/health").then(r => r.json()).then(h => { if (h?.ai !== false) setPhase("upload"); }).catch(() => {}); }} className="mt-3 w-full text-xs text-[#028FA2] hover:underline">I've added it, continue</button>
+            <p className="mt-3 text-center text-[0.667rem] text-[#555]">An API key is required to use any AI features.</p>
+          </>
+        ) : phase === "upload" ? (
           <>
             <h2 id="onboarding-title" className="text-lg font-semibold text-white">Welcome to Jobaton</h2>
             <p className="mt-2 text-sm text-[#aaa]">Start with your resume. We'll fill in your profile from it, and every tool (ATS score, tailoring, cover letters, interview prep) works from it.</p>
-            {!aiReady && (
-              <div className="mt-4 p-3 rounded-lg border border-amber-500/30 bg-amber-500/[0.08] text-xs text-amber-200">
-                Reading your resume uses your AI provider, and no API key is set yet.{" "}
-                <button className="underline font-medium" onClick={() => { setPhase("none"); navigate("/settings"); }}>Add one in Settings</button>, then reload this page.
-              </div>
-            )}
             <input ref={fileRef} type="file" accept=".pdf" onChange={handleUpload} className="hidden" />
             <button
               onClick={() => fileRef.current?.click()}
-              disabled={!!busy || !aiReady}
+              disabled={!!busy}
               className="glass-btn-primary mt-5 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg disabled:opacity-50"
             >
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy}</> : <><Upload className="h-4 w-4" /> Upload resume (PDF)</>}
             </button>
-            <button onClick={() => setPhase("offer")} disabled={!!busy} className="mt-3 w-full text-xs text-[#888] hover:text-white disabled:opacity-50">
-              Skip for now
-            </button>
+            <p className="mt-3 text-center text-[0.667rem] text-[#555]">A resume is required so every tool has something to work from.</p>
           </>
         ) : (
           <>
             <h2 id="onboarding-title" className="text-lg font-semibold text-white">{filledFrom ? "Your profile is filled in" : "Want a quick tour?"}</h2>
             {filledFrom && <p className="mt-2 text-sm text-[#aaa]">We read {filledFrom === "your resume" ? "your resume" : `${filledFrom}'s resume`} and filled in your profile. You can check it on the Profile page any time.</p>}
             <p className="mt-2 text-sm text-[#aaa]">The tour takes about a minute and walks through a sample job step by step, so you can see what each tool does.</p>
+            <p className="mt-2 text-xs text-[#666]">You can create multiple profiles to tailor your search for different roles. Switch profiles from the sidebar.</p>
             <button onClick={begin} className="glass-btn-primary mt-5 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg">
               <Compass className="h-4 w-4" /> Start the tour
             </button>
-            {/* After an upload the page behind still shows the empty state, so reload it. */}
-            <button onClick={async () => { await markDone(); if (filledFrom) window.location.reload(); }} className="mt-3 w-full text-xs text-[#888] hover:text-white">Skip the tour</button>
           </>
         )}
       </div>

@@ -345,9 +345,9 @@ export default function Resume() {
   }
 
   // --- Editor view (split: left=form, right=preview) ---
-  const SECTIONS = ["info", "summary", "experience", "education", "skills", "certifications", "other"] as const;
+  const SECTIONS = ["info", "summary", "skills", "experience", "education", "certifications", "other"] as const;
 
-  const sectionLabels: Record<typeof SECTIONS[number], string> = { info: "Personal Info", summary: "Summary", experience: "Experience", education: "Education", skills: "Skills", certifications: "Certifications", other: "Other" };
+  const sectionLabels: Record<typeof SECTIONS[number], string> = { info: "Personal Info", summary: "Summary", skills: "Skills", experience: "Experience", education: "Education", certifications: "Certifications", other: "Other" };
 
   return (
     <div className="animate-fade-in">
@@ -460,16 +460,32 @@ export default function Resume() {
 
             {activeSection === "skills" && (
               <div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">
-                  {active.skills.map((s, i) => (
-                    <div key={i} className="flex items-center justify-between px-3 py-1.5 border border-white/[0.06] rounded-md bg-white/[0.02] group">
-                      <span className="text-xs text-white truncate">{s}</span>
-                      <button onClick={() => setActive({ ...active, skills: active.skills.filter((_, si) => si !== i) })} className="text-[#555] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity ml-1">×</button>
+                {(() => {
+                  const groups: Record<string, string[]> = {};
+                  for (const s of active.skills) {
+                    const idx = s.indexOf(":");
+                    if (idx > 0) { const g = s.slice(0, idx).trim(); (groups[g] ||= []).push(s.slice(idx + 1).trim()); }
+                    else (groups["Other"] ||= []).push(s);
+                  }
+                  return Object.entries(groups).map(([group, skills]) => (
+                    <div key={group} className="mb-4">
+                      <h4 className="text-xs font-semibold text-[#888] uppercase tracking-wider mb-2">{group}</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {skills.map((sk, i) => {
+                          const full = group === "Other" ? sk : `${group}: ${sk}`;
+                          return (
+                            <div key={i} className="flex items-center gap-1 px-2.5 py-1 border border-white/[0.06] rounded-full bg-white/[0.02] group/chip">
+                              <span className="text-xs text-white">{sk}</span>
+                              <button onClick={() => setActive({ ...active, skills: active.skills.filter((s) => s !== full) })} className="text-[#555] hover:text-red-500 opacity-0 group-hover/chip:opacity-100 transition-opacity">×</button>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  ))}
-                </div>
-                <input placeholder="Type a skill and press Enter" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLInputElement).value.trim()) { setActive({ ...active, skills: [...active.skills, (e.target as HTMLInputElement).value.trim()] }); (e.target as HTMLInputElement).value = ""; } }} className="glass-input w-full px-3 py-2 rounded-lg text-sm" />
-                <p className="text-[0.667rem] text-[#555] mt-1">{active.skills.length} skills</p>
+                  ));
+                })()}
+                <input placeholder='Type skill or "Category: Skill" and press Enter' onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLInputElement).value.trim()) { setActive({ ...active, skills: [...active.skills, (e.target as HTMLInputElement).value.trim()] }); (e.target as HTMLInputElement).value = ""; } }} className="glass-input w-full px-3 py-2 rounded-lg text-sm" />
+                <p className="text-[0.667rem] text-[#555] mt-1">{active.skills.length} skills · Group with "Category: Skill" format</p>
               </div>
             )}
 
@@ -596,6 +612,23 @@ export default function Resume() {
               </div>
             )}
 
+            {/* Skills — right after Summary */}
+            {active.skills.length > 0 && (
+              <div className={`mb-2 transition-all cursor-pointer ${activeSection === "skills" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("skills")}>
+                <p className="font-bold uppercase text-[0.533rem] text-[#555] mb-0.5">Skills</p>
+                {(() => {
+                  const groups: Record<string, string[]> = {};
+                  for (const s of active.skills) { const idx = s.indexOf(":"); if (idx > 0) { const g = s.slice(0, idx).trim(); (groups[g] ||= []).push(s.slice(idx + 1).trim()); } else (groups["Other"] ||= []).push(s); }
+                  return Object.entries(groups).map(([g, skills]) => (
+                    <div key={g}>
+                      {g !== "Other" && <span className="font-semibold text-[#888]">{g}: </span>}
+                      <span className="text-[#888]">{skills.join(" · ")}</span>
+                    </div>
+                  ));
+                })()}
+              </div>
+            )}
+
             {/* Experience */}
             {active.experience.length > 0 && (
               <div className={`mb-2 transition-all cursor-pointer ${activeSection === "experience" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("experience")}>
@@ -618,14 +651,6 @@ export default function Resume() {
                 {(active.education || []).map((edu, i) => (
                   <p key={i} className="text-white"><span className="font-semibold">{edu.degree}</span> {edu.field && `in ${edu.field}`}, {edu.school} {edu.year && `(${edu.year})`}</p>
                 ))}
-              </div>
-            )}
-
-            {/* Skills */}
-            {active.skills.length > 0 && (
-              <div className={`mb-2 transition-all cursor-pointer ${activeSection === "skills" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("skills")}>
-                <p className="font-bold uppercase text-[0.533rem] text-[#555] mb-0.5">Skills</p>
-                <p className="text-[#888]">{active.skills.join(" · ")}</p>
               </div>
             )}
 

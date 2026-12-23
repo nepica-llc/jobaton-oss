@@ -60,8 +60,8 @@ export function keywordCoverage(raw: unknown, jobDescription: string, resumeText
   return { matched: matched.slice(0, 40), missing: missing.slice(0, 40) };
 }
 
-const WEIGHT: Record<Priority, number> = { must: 3, nice: 1 };
-const CREDIT: Record<ReqStatus, number> = { met: 1, partial: 0.5, missing: 0 };
+const WEIGHT: Record<Priority, number> = { must: 3, nice: 1.5 };
+const CREDIT: Record<ReqStatus, number> = { met: 1, partial: 0.45, missing: 0 };
 
 export function computeAtsScore(reqs: CheckedRequirement[], kw: { matched: string[]; missing: string[] }) {
   const max = reqs.reduce((a, r) => a + WEIGHT[r.priority], 0);

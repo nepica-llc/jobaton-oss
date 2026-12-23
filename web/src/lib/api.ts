@@ -112,4 +112,7 @@ export const api = {
   },
   jobspyClearCache: () =>
     fetch(`${BASE}/jobspy/cache`, { method: "DELETE" }).then(r => r.json()),
+
+  // Local sync
+  sync: () => request("/sync", { method: "POST" }),
 };

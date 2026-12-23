@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { User, Save, Loader2, FileText, Sparkles, Check, X, Pencil, Search } from "lucide-react";
+import { User, Save, Loader2, FileText, Sparkles, Check, X, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -51,12 +51,18 @@ export default function Profile() {
     }
   };
 
-  const handleImportFromResume = () => {
+  const handleImportFromResume = async () => {
     const resume = resumes.find((r) => r.id === selectedResumeId);
     if (!resume) return;
-    setForm((prev) => profileFromResume(prev, resume));
+    const updated = profileFromResume(form, resume);
+    setForm(updated);
     setShowImportModal(false);
-    toast.success("Profile populated from resume! Review and save.");
+    try {
+      await api.saveProfile(updated);
+      toast.success("Profile saved from resume!");
+    } catch (err: any) {
+      toast.error(err.message || "Could not save profile");
+    }
   };
 
   if (loading) {
@@ -159,7 +165,7 @@ export default function Profile() {
           </div>
           <div>
             <label className="block text-xs font-medium text-[#888] mb-1">Experience Level</label>
-            <select value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} className={`${inputClass} ${editing ? 'bg-white' : 'bg-gray-50'}`} disabled={!editing}>
+            <select value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} className={inputClass} disabled={!editing}>
               <option value="">Select...</option>
               <option value="Entry-level (0-2 years)">Entry-level (0-2 years)</option>
               <option value="Mid-level (3-5 years)">Mid-level (3-5 years)</option>
@@ -176,7 +182,7 @@ export default function Profile() {
 
         {editing && (
           <div className="flex justify-end gap-2 mt-6">
-            <button onClick={() => setEditing(false)} className="flex items-center gap-2 px-4 py-2 text-[#888] bg-white/[0.04] border border-white/10 text-sm font-medium rounded-lg hover:bg-gray-100 transition-colors">
+            <button onClick={() => setEditing(false)} className="flex items-center gap-2 px-4 py-2 text-[#888] bg-white/[0.04] border border-white/10 text-sm font-medium rounded-lg hover:bg-white/[0.06] transition-colors">
               Cancel
             </button>
             <button onClick={() => { handleSave(); setEditing(false); }} disabled={saving} className="flex items-center gap-2 px-4 py-2 bg-[#028FA2] text-white text-sm font-medium rounded-lg hover:bg-[#027a8c] disabled:opacity-50 transition-colors">
@@ -187,71 +193,6 @@ export default function Profile() {
         )}
       </div>
 
-      {/* Base Resume summary */}
-      {resumes.length > 0 && (
-        <div className="glass-card p-6 mt-5">
-          <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/[0.06]">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[#028FA2]" />
-              <h2 className="text-sm font-semibold text-white">Base Resumes</h2>
-            </div>
-            <Link to="/resume" className="text-xs font-medium text-[#028FA2] hover:underline">Manage →</Link>
-          </div>
-          <div className="space-y-2">
-            {resumes.slice(0, 3).map((r: any) => (
-              <div key={r.id} className="flex items-center justify-between p-3 glass rounded-xl">
-                <div className="flex items-center gap-2 min-w-0">
-                  <FileText className="h-3.5 w-3.5 text-[#028FA2] shrink-0" />
-                  <span className="text-sm font-medium text-white truncate">{r.name || r.fullName || "Untitled"}</span>
-                </div>
-                <span className="text-[0.667rem] text-[#555] shrink-0">{r.skills?.length || 0} skills · {r.experience?.length || 0} exp</span>
-              </div>
-            ))}
-            {resumes.length > 3 && <p className="text-[0.667rem] text-[#555] text-center">+{resumes.length - 3} more</p>}
-          </div>
-        </div>
-      )}
-
-      {/* Job Search Preferences */}
-      <div className="glass-card p-6 mt-5">
-        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-white/[0.06]">
-          <Search className="h-4 w-4 text-[#028FA2]" />
-          <h2 className="text-sm font-semibold text-white">Job Search Preferences</h2>
-        </div>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-[#888] mb-1">Target Job Title</label>
-            <input value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} placeholder="e.g. Senior Software Engineer" className={inputClass} readOnly={!editing} />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[#888] mb-1">Preferred Location</label>
-            <input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="e.g. Remote, New York, NY" className={inputClass} readOnly={!editing} />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[#888] mb-1">Experience Level</label>
-            <select value={form.experience} onChange={(e) => setForm({ ...form, experience: e.target.value })} className={`${inputClass} ${editing ? 'bg-white' : 'bg-gray-50'}`} disabled={!editing}>
-              <option value="">Select...</option>
-              <option value="Entry-level (0-2 years)">Entry-level (0-2 years)</option>
-              <option value="Mid-level (3-5 years)">Mid-level (3-5 years)</option>
-              <option value="Senior (6-10 years)">Senior (6-10 years)</option>
-              <option value="Staff/Principal (10+ years)">Staff/Principal (10+ years)</option>
-              <option value="Executive/Director">Executive/Director</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[#888] mb-1">Preferences (work style, company type)</label>
-            <input value={form.preferences} onChange={(e) => setForm({ ...form, preferences: e.target.value })} placeholder="Remote, startup, enterprise, etc." className={inputClass} readOnly={!editing} />
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-medium text-[#888] mb-1">Key Skills</label>
-            <input value={form.skills} onChange={(e) => setForm({ ...form, skills: e.target.value })} placeholder="React, Node.js, Python, AWS..." className={inputClass} readOnly={!editing} />
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-4 p-3 bg-[#028FA2]/10 border border-[#028FA2]/10 rounded-lg">
-        <p className="text-xs text-[#888]">Your data is stored in a local SQLite database and persists across container restarts via Docker volume mount.</p>
-      </div>
 
       {/* ─── Import from Resume Modal ─── */}
       {showImportModal && (
@@ -270,24 +211,24 @@ export default function Profile() {
                 <select
                   value={selectedResumeId}
                   onChange={(e) => setSelectedResumeId(e.target.value)}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#028FA2] mb-4 bg-white"
+                  className="w-full px-3 py-2.5 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#028FA2] mb-4 bg-[#0a0a0a]"
                 >
                   {resumes.map((r: any) => (
                     <option key={r.id} value={r.id}>{r.name || r.fullName || "Untitled Resume"}</option>
                   ))}
                 </select>
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg mb-4">
-                  <p className="text-xs text-amber-700">This will overwrite any empty profile fields with data from the selected resume. Existing values will be kept.</p>
+                <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg mb-4">
+                  <p className="text-xs text-amber-400">This will overwrite any empty profile fields with data from the selected resume. Existing values will be kept.</p>
                 </div>
               </>
             ) : (
-              <div className="p-4 bg-gray-50 rounded-lg text-center mb-4">
+              <div className="p-4 bg-white/[0.04] rounded-lg text-center mb-4">
                 <p className="text-sm text-[#888]">No resumes found. <Link to="/resume" className="text-[#028FA2] hover:underline font-medium">Upload one first</Link>.</p>
               </div>
             )}
 
             <div className="flex gap-3">
-              <button onClick={() => setShowImportModal(false)} className="flex-1 px-4 py-2.5 text-sm font-medium text-[#888] bg-white/[0.04] border border-white/10 rounded-xl hover:bg-gray-100 transition-colors">
+              <button onClick={() => setShowImportModal(false)} className="flex-1 px-4 py-2.5 text-sm font-medium text-[#888] bg-white/[0.04] border border-white/10 rounded-xl hover:bg-white/[0.06] transition-colors">
                 Cancel
               </button>
               <button onClick={handleImportFromResume} disabled={!selectedResumeId || resumes.length === 0} className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-[#028FA2] rounded-xl hover:bg-[#027a8c] disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5">
