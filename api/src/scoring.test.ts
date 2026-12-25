@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { checkRequirements, keywordCoverage, computeAtsScore, studyCoverage, norm, type CheckedRequirement } from "./scoring.js";
+import { checkRequirements, keywordCoverage, computeAtsScore, studyCoverage, norm, type CheckedRequirement, type Priority, type ReqStatus } from "./scoring.js";
 
 const resume = `Jane Doe. IAM Engineer at Initrode 2019-present.
 Administered Okta for 3,000 users and built SCIM provisioning to Workday.
@@ -172,6 +172,78 @@ test("keywordCoverage: ignores keywords longer than 60 chars", () => {
 test("keywordCoverage: deduplicates keywords", () => {
   const kw = keywordCoverage(["Okta", "okta", "OKTA"], jd, resume);
   expect(kw.matched).toEqual(["Okta"]);
+});
+
+test("computeAtsScore: verdict boundary at 65 (Good Match threshold)", () => {
+  // Need score = 65 exactly: 1 must met (3), 1 nice partial (1.5*0.45=0.675)
+  // reqScore = round((3.675/4.5)*100) = round(81.67) = 82
+  // kwScore: 1 matched, 1 missing → 50
+  // combined = round(82*0.75 + 50*0.25) = round(74) = 74 → "Good Match"
+  // For exactly 65: direct reqs with specific ratios
+  // Simpler: 13 met out of 20 must = reqScore 65. No kw → score 65.
+  const reqs: CheckedRequirement[] = Array.from({ length: 20 }, (_, i) => ({
+    requirement: `R${i}`, priority: "must" as Priority, status: (i < 13 ? "met" : "missing") as ReqStatus,
+    evidence: i < 13 ? "x" : "", downgraded: false,
+  }));
+  const s = computeAtsScore(reqs, { matched: [], missing: [] });
+  expect(s.score).toBe(65);
+  expect(s.verdict).toBe("Good Match");
+});
+
+test("computeAtsScore: verdict boundary at 64 (just below Good Match)", () => {
+  // With keywords only: 16 matched, 9 missing = round(16/25*100) = 64
+  const s = computeAtsScore([], { matched: Array(16).fill("a"), missing: Array(9).fill("b") });
+  expect(s.score).toBe(64);
+  expect(s.verdict).toBe("Needs Work");
+});
+
+test("computeAtsScore: verdict boundary at 44 (just below Needs Work)", () => {
+  // Keywords only: 11 matched, 14 missing = round(11/25*100) = 44
+  const s = computeAtsScore([], { matched: Array(11).fill("a"), missing: Array(14).fill("b") });
+  expect(s.score).toBe(44);
+  expect(s.verdict).toBe("Weak Match");
+});
+
+test("computeAtsScore: verdict at score 1 (barely above zero)", () => {
+  // Keywords only: 1 matched, 99 missing = round(1/100*100) = 1
+  const s = computeAtsScore([], { matched: ["a"], missing: Array(99).fill("b") });
+  expect(s.score).toBe(1);
+  expect(s.verdict).toBe("Weak Match");
+});
+
+test("computeAtsScore: verdict at score 99", () => {
+  // Keywords only: 99 matched, 1 missing = round(99/100*100) = 99
+  const s = computeAtsScore([], { matched: Array(99).fill("a"), missing: ["b"] });
+  expect(s.score).toBe(99);
+  expect(s.verdict).toBe("Strong Match");
+});
+
+test("computeAtsScore: deterministic — same input same output", () => {
+  const reqs: CheckedRequirement[] = [
+    { requirement: "A", priority: "must", status: "met", evidence: "x", downgraded: false },
+    { requirement: "B", priority: "nice", status: "partial", evidence: "x", downgraded: false },
+    { requirement: "C", priority: "must", status: "missing", evidence: "", downgraded: false },
+  ];
+  const kw = { matched: ["x", "y"], missing: ["z"] };
+  const s1 = computeAtsScore(reqs, kw);
+  const s2 = computeAtsScore(reqs, kw);
+  const s3 = computeAtsScore(reqs, kw);
+  expect(s1).toEqual(s2);
+  expect(s2).toEqual(s3);
+});
+
+test("checkRequirements: 25-requirement cap preserves input order", () => {
+  const raw = Array.from({ length: 30 }, (_, i) => ({
+    requirement: `Requirement-${String(i).padStart(2, "0")}`,
+    priority: i < 15 ? "must" : "nice",
+    status: i % 3 === 0 ? "met" : i % 3 === 1 ? "partial" : "missing",
+    evidence: i % 3 === 0 ? "some evidence here" : "",
+  }));
+  const reqs = checkRequirements(raw, "some evidence here and more text");
+  expect(reqs.length).toBe(25);
+  for (let i = 0; i < 25; i++) {
+    expect(reqs[i].requirement).toBe(`Requirement-${String(i).padStart(2, "0")}`);
+  }
 });
 
 test("computeAtsScore: score always between 0 and 100", () => {
