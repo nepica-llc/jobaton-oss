@@ -86,3 +86,23 @@ export async function getJobs(request: APIRequestContext) {
   const json = await res.json();
   return json.data || json;
 }
+
+let _counter = 0;
+export function uniqueId(prefix = "test") {
+  return `${prefix}-${Date.now()}-${++_counter}`;
+}
+
+export async function resetDatabase(request: APIRequestContext) {
+  const [jobs, resumes, coverLetters] = await Promise.all([
+    request.get(`${API_URL}/api/jobs`).then(r => r.json()).then(j => j.data || j || []),
+    request.get(`${API_URL}/api/resumes`).then(r => r.json()).then(j => j.data || j || []),
+    request.get(`${API_URL}/api/cover-letters`).then(r => r.json()).then(j => j.data || j || []),
+  ]);
+  await Promise.all([
+    ...(jobs as any[]).map((j: any) => request.delete(`${API_URL}/api/jobs/${j.id}`).catch(() => {})),
+    ...(resumes as any[]).map((r: any) => request.delete(`${API_URL}/api/resumes/${r.id}`).catch(() => {})),
+    ...(coverLetters as any[]).map((c: any) => request.delete(`${API_URL}/api/cover-letters/${c.id}`).catch(() => {})),
+  ]);
+  await request.put(`${API_URL}/api/profile`, { data: { onboarded: true } });
+  await request.post(`${API_URL}/api/settings`, { data: { active_provider: "", openai_key: "" } });
+}

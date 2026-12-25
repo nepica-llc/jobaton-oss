@@ -1,17 +1,20 @@
 import { test, expect } from "@playwright/test";
-import { skipOnboarding, navigateTo, configureProvider, createResume, createJob, PROVIDER_PORT } from "../support/application.js";
+import { skipOnboarding, navigateTo, configureProvider, createResume, createJob, PROVIDER_PORT, resetDatabase, uniqueId } from "../support/application.js";
 import { TEST_JOB } from "../support/test-data.js";
 import flatResume from "../fixtures/resumes/flat-resume.json";
 
 test.describe("E2E-011 — Cover letter", () => {
+  test.beforeEach(async ({ request }) => { await resetDatabase(request); });
+
   test("generate, view, and verify cover letter content", async ({ page, request }) => {
     await skipOnboarding(page, request);
     await configureProvider(request, PROVIDER_PORT);
+    const company = uniqueId("CoverCo");
     await createResume(request, flatResume);
-    await createJob(request, TEST_JOB);
+    await createJob(request, { ...TEST_JOB, company });
 
     await navigateTo(page, "/jobs");
-    await page.getByText("Acme Corp").first().click();
+    await page.getByText(company).click();
     await page.waitForTimeout(1000);
 
     const coverBtn = page.getByText(/cover letter/i).first();
@@ -26,14 +29,17 @@ test.describe("E2E-011 — Cover letter", () => {
 });
 
 test.describe("E2E-012 — Study guide", () => {
+  test.beforeEach(async ({ request }) => { await resetDatabase(request); });
+
   test("generate study guide for a job", async ({ page, request }) => {
     await skipOnboarding(page, request);
     await configureProvider(request, PROVIDER_PORT);
+    const company = uniqueId("StudyCo");
     await createResume(request, flatResume);
-    await createJob(request, TEST_JOB);
+    await createJob(request, { ...TEST_JOB, company });
 
     await navigateTo(page, "/jobs");
-    await page.getByText("Acme Corp").first().click();
+    await page.getByText(company).click();
     await page.waitForTimeout(1000);
 
     const studyBtn = page.getByText(/study/i).first();

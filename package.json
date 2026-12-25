@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "concurrently \"pnpm --filter api dev\" \"pnpm --filter web dev\"",
     "build": "pnpm --filter web build && pnpm --filter api build",
-    "start": "node api/dist/index.js"
+    "start": "node api/dist/index.js",
+    "test:e2e": "playwright test --project=chromium-desktop",
+    "test:e2e:smoke": "playwright test --project=chromium-desktop --grep @smoke",
+    "test:e2e:all": "playwright test",
+    "test:e2e:report": "playwright show-report"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

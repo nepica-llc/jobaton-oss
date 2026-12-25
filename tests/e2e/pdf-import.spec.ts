@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { skipOnboarding, navigateTo, configureProvider, PROVIDER_PORT } from "../support/application.js";
+import { skipOnboarding, navigateTo, configureProvider, PROVIDER_PORT, resetDatabase } from "../support/application.js";
 
 test.describe("E2E-006 — PDF import", () => {
+  test.beforeEach(async ({ request }) => { await resetDatabase(request); });
+
   test("upload PDF triggers parse and shows resume", async ({ page, request }) => {
     await skipOnboarding(page, request);
     await configureProvider(request, PROVIDER_PORT);

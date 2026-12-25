@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { skipOnboarding, navigateTo, API_URL, PROVIDER_PORT, configureProvider, clearProvider } from "../support/application.js";
+import { skipOnboarding, navigateTo, API_URL, PROVIDER_PORT, configureProvider, clearProvider, resetDatabase } from "../support/application.js";
 
 test.describe("E2E-002 — Provider configuration @smoke", () => {
+  test.beforeEach(async ({ request }) => { await resetDatabase(request); });
+
   test("configure provider, verify persistence and masking", async ({ page, request }) => {
     await skipOnboarding(page, request);
     await configureProvider(request, PROVIDER_PORT);
@@ -29,6 +31,8 @@ test.describe("E2E-002 — Provider configuration @smoke", () => {
 });
 
 test.describe("E2E-023 — Invalid credentials", () => {
+  test.beforeEach(async ({ request }) => { await resetDatabase(request); });
+
   test("simulated rejected credentials show safe error", async ({ page, request }) => {
     await skipOnboarding(page, request);
 

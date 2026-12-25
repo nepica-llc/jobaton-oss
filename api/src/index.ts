@@ -317,6 +317,7 @@ function getAIClient(bodyKey?: string): { client: OpenAI; model: string } | null
       break;
     default:
       key = bodyKey || settings.openai_key || process.env.OPENAI_API_KEY;
+      if (settings.openai_base_url) baseURL = settings.openai_base_url;
       defaultModel = settings.openai_model || "gpt-4o-mini";
       break;
   }

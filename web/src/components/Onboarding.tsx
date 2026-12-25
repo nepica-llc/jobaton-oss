@@ -61,10 +61,17 @@ export default function Onboarding() {
     });
   }, []);
 
-  const markDone = () => {
+  const markDone = async () => {
     profileRef.current = { ...profileRef.current, onboarded: true };
+    try {
+      await api.saveProfile(profileRef.current);
+    } catch {
+      toast.error("Could not save your progress. Try again.");
+      profileRef.current = { ...profileRef.current, onboarded: false };
+      return false;
+    }
     setPhase("none");
-    return api.saveProfile(profileRef.current).catch(() => {});
+    return true;
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,7 +97,7 @@ export default function Onboarding() {
 
   // ── Tour ──
   const begin = async () => {
-    markDone();
+    if (await markDone() === false) return;
     try {
       const job: any = await api.createJob(DEMO_JOB);
       setDemoId(job.id);
@@ -155,7 +162,7 @@ export default function Onboarding() {
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy}</> : <><Upload className="h-4 w-4" /> Upload resume (PDF)</>}
             </button>
             {!aiReady && <p className="mt-2 text-center text-[0.667rem] text-amber-400/80">Resume parsing requires an AI provider. Configure one in Settings to upload.</p>}
-            <button onClick={() => { markDone(); setPhase("none"); }} className="mt-3 w-full text-xs text-[#888] hover:text-white transition-colors">Skip for now</button>
+            <button onClick={markDone} className="mt-3 w-full text-xs text-[#888] hover:text-white transition-colors">Skip for now</button>
             <p className="mt-2 text-center text-[0.667rem] text-[#555]">You can upload a resume anytime from the Resumes page.</p>
           </>
         ) : (

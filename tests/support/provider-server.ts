@@ -36,6 +36,29 @@ export function createProviderServer() {
       headers: req.headers as Record<string, string>,
     });
 
+    // Control endpoints for test-time fixture manipulation
+    if (req.url === "/__control/delay" && req.method === "POST") {
+      const ms = body.delay || 0;
+      defaultFixture = { ...defaultFixture, delay: ms };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, delay: ms }));
+      return;
+    }
+    if (req.url === "/__control/reset" && req.method === "POST") {
+      fixtures.length = 0;
+      defaultFixture = { response: DEFAULT_CHAT_RESPONSE };
+      requests.length = 0;
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (req.url === "/__control/error" && req.method === "POST") {
+      defaultFixture = { status: body.status || 500, response: { error: { message: body.message || "Test error", type: body.type || "server_error" } } };
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
     if (req.url === "/v1/models" || req.url === "/models") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ data: [{ id: "test-model", object: "model" }] }));
