@@ -9,6 +9,19 @@ import { ATS_METHOD, MIN_JOB_DESCRIPTION, MIN_RESUME, checkRequirements, keyword
 import { v4 as uuid } from "uuid";
 import { Document, Packer, Paragraph, TextRun } from "docx";
 
+function safeErrorMessage(err: any): string {
+  const raw = typeof err?.message === "string" ? err.message : "Unknown error";
+  if (err?.status === 401 || /invalid.*key|auth|unauthorized|api.key/i.test(raw)) return "Invalid API key. Check your credentials in Settings.";
+  if (err?.status === 429 || /rate.limit|too.many.requests/i.test(raw)) return "Rate limited by your AI provider. Wait a moment and try again.";
+  if (err?.status === 402 || /insufficient.*funds|quota|credits|billing/i.test(raw)) return "Insufficient credits with your AI provider. Check your account balance.";
+  if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|network/i.test(raw)) return "Could not reach the AI provider. Check your connection and try again.";
+  if (/model.*not.*found|does not exist|unsupported.*model/i.test(raw)) return "The configured AI model is not available. Check the model name in Settings.";
+  if (/JSON|parse|Unexpected token/i.test(raw)) return "Received an invalid response from the AI provider. Try again.";
+  if (/sk-|key-|Bearer|\/home\/|\/Users\/|[A-Z]:\\|OPENAI|ANTHROPIC/i.test(raw)) return "An error occurred while communicating with the AI provider.";
+  if (raw.length > 200) return raw.slice(0, 150).replace(/\s\S*$/, "") + "…";
+  return raw;
+}
+
 const app = express();
 const PORT = Number(process.env.API_PORT) || 3001;
 const DEG_CERT_RE = /\b(degree|bachelor|master|phd|b\.?s\.?|m\.?s\.?|mba|certif|license|cpa|cfa|pmp|cissp|diploma)\b/i;
@@ -337,7 +350,7 @@ app.post("/api/ai/chat", async (req, res) => {
     });
   } catch (err: any) {
     console.error("[ai/chat]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -370,7 +383,7 @@ Be specific and realistic. Use current market trends. Vary the companies and rol
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/search-jobs]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -395,7 +408,7 @@ app.get("/api/jobspy/search", async (req, res) => {
     res.json({ ok: true, ...data });
   } catch (err: any) {
     console.error("[jobspy/search]", err.message);
-    res.status(500).json({ ok: false, error: `JobSpy service unavailable: ${err.message}`, jobs: [] });
+    res.status(500).json({ ok: false, error: "JobSpy service unavailable. Check that the sidecar is running.", jobs: [] });
   }
 });
 
@@ -406,7 +419,7 @@ app.delete("/api/jobspy/cache", async (_req, res) => {
     const data = await response.json();
     res.json({ ok: true, ...data });
   } catch (err: any) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -447,7 +460,7 @@ If a field is not found, use an empty string or empty array. Never add commentar
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/parse-job]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -543,7 +556,7 @@ SKILLS FORMAT:
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/tailor-resume]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -580,7 +593,7 @@ RULES:
     res.json({ ok: true, data: { coverLetter: noDash(completion.choices[0]?.message?.content || "") }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/cover-letter]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -674,7 +687,7 @@ FEEDBACK RULES:
     });
   } catch (err: any) {
     console.error("[ai/ats-score]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -710,7 +723,7 @@ Return JSON: {"facts": ["...", "..."]}`,
     res.json({ ok: true, data: { facts }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/company-facts]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -792,7 +805,7 @@ Output JSON:
     res.json({ ok: true, data: { ...guide, modules, coverage: { total: all.length, covered: cov.covered, uncovered: cov.uncovered } } });
   } catch (err: any) {
     console.error("[ai/study-guide]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -855,7 +868,7 @@ Output as JSON:
     res.json({ ok: true, data: JSON.parse(content), usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/study-content]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -1091,7 +1104,7 @@ CRITICAL RULES:
     res.json({ ok: true, data: { ...JSON.parse(content), stage }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/interview-prep]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -1130,7 +1143,7 @@ RULES:
     res.json({ ok: true, data: { content: noDash(completion.choices[0]?.message?.content || "") }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/mock-interview]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
