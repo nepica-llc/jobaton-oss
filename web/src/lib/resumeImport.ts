@@ -104,6 +104,64 @@ Rules:
   };
 }
 
+/** Convert any stored resume shape to canonical ResumeData. Handles sections-based, flat, partial, and malformed records. */
+export function normalizeResume(raw: any): ResumeData {
+  if (!raw || typeof raw !== "object") return { ...emptyResume };
+  const out: ResumeData = { ...emptyResume };
+
+  for (const k of ["id", "name", "fullName", "email", "phone", "location", "linkedin", "github", "portfolio", "summary", "rawText"] as const) {
+    if (typeof raw[k] === "string") (out as any)[k] = raw[k];
+  }
+  if (!raw.name) out.name = raw.fullName || "Untitled Resume";
+
+  const sections: Record<string, any> = raw.sections || {};
+
+  out.experience = toArray(raw.experience ?? sections.experience ?? sections.work ?? sections.employment, (e) =>
+    typeof e === "object" && e ? { title: s(e.title), company: s(e.company), location: s(e.location), startDate: s(e.startDate ?? e.start_date ?? e.start), endDate: s(e.endDate ?? e.end_date ?? e.end), bullets: toStringArray(e.bullets ?? e.highlights ?? e.description) } : null
+  );
+
+  out.education = toArray(raw.education ?? sections.education, (e) =>
+    typeof e === "object" && e ? { school: s(e.school ?? e.institution), degree: s(e.degree), field: s(e.field ?? e.area), year: s(e.year ?? e.graduationYear ?? e.graduation_year), gpa: s(e.gpa), honors: s(e.honors) } : null
+  );
+
+  out.skills = toStringArray(raw.skills ?? sections.skills ?? sections.technical_skills);
+
+  out.certifications = toArray(raw.certifications ?? sections.certifications ?? sections.certificates, (c) =>
+    typeof c === "object" && c ? { name: s(c.name), issuer: s(c.issuer ?? c.organization), year: s(c.year ?? c.date) } : typeof c === "string" ? { name: c, issuer: "", year: "" } : null
+  );
+
+  out.projects = toArray(raw.projects ?? sections.projects, (p) =>
+    typeof p === "object" && p ? { name: s(p.name), description: s(p.description), technologies: s(p.technologies ?? p.tech) } : null
+  );
+
+  out.languages = toArray(raw.languages ?? sections.languages, (l) =>
+    typeof l === "object" && l ? { language: s(l.language ?? l.name), proficiency: s(l.proficiency ?? l.level) } : typeof l === "string" ? { language: l, proficiency: "" } : null
+  );
+
+  out.volunteer = toArray(raw.volunteer ?? sections.volunteer, (v) =>
+    typeof v === "object" && v ? { role: s(v.role ?? v.title), organization: s(v.organization ?? v.company), description: s(v.description) } : null
+  );
+
+  out.publications = toStringArray(raw.publications ?? sections.publications);
+  out.awards = toStringArray(raw.awards ?? sections.awards);
+
+  if (raw.created_at) (out as any).created_at = raw.created_at;
+  if (raw.updated_at) (out as any).updated_at = raw.updated_at;
+
+  return out;
+}
+
+function s(v: unknown): string { return typeof v === "string" ? v : v != null ? String(v) : ""; }
+function toStringArray(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x) => typeof x === "string" && x);
+  if (typeof v === "string") return v.split(",").map((x) => x.trim()).filter(Boolean);
+  return [];
+}
+function toArray<T>(v: unknown, map: (x: any) => T | null): T[] {
+  if (!Array.isArray(v)) return [];
+  return v.map(map).filter((x): x is T => x != null);
+}
+
 export function generateResumeName(parsed: ResumeData, existingCount: number): string {
   const parts = (parsed.fullName || "").trim().split(/\s+/);
   const firstName = parts[0] || "Resume";

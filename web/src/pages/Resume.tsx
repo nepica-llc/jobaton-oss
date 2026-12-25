@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Upload, Plus, Trash2, FileText, Download, Sparkles, Loader2, Check, X, LayoutGrid, List, Linkedin } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { type ResumeData, emptyResume, extractTextFromPdf, parseResumeText, generateResumeName } from "@/lib/resumeImport";
+import { type ResumeData, emptyResume, normalizeResume, extractTextFromPdf, parseResumeText, generateResumeName } from "@/lib/resumeImport";
 import ConfirmDialog from "@/components/ConfirmDialog";
 
 const RESUME_TIPS = [
@@ -36,8 +36,7 @@ export default function Resume() {
 
   useEffect(() => {
     api.getResumes().then((data: any) => {
-      const withNames = (data || []).map((r: any) => ({ ...r, name: r.name || r.fullName || "Untitled Resume" }));
-      setResumes(withNames);
+      setResumes((data || []).map(normalizeResume));
     }).catch(() => {});
   }, []);
 
