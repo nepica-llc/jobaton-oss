@@ -1,0 +1,12 @@
+{
+  "name": "Sections Format Resume",
+  "sections": {
+    "experience": [
+      { "company": "SectionsCorp", "title": "Developer", "startDate": "2019-03", "endDate": "2024-06", "highlights": ["Built REST APIs", "Managed databases"] }
+    ],
+    "education": [
+      { "institution": "State University", "degree": "MS Engineering", "start": "2017", "end": "2019" }
+    ],
+    "skills": ["Java", "Spring Boot", "MongoDB"]
+  }
+}

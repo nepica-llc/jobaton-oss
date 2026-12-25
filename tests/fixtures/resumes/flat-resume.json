@@ -1,0 +1,41 @@
+{
+  "name": "Test Engineer Resume",
+  "fullName": "Jane Test",
+  "email": "jane@test.local",
+  "phone": "555-0100",
+  "location": "San Francisco, CA",
+  "summary": "Senior software engineer with 8 years of experience in full-stack development.",
+  "experience": [
+    {
+      "company": "TestCorp",
+      "title": "Senior Engineer",
+      "start": "2020-01",
+      "end": "2024-12",
+      "highlights": ["Led team of 5 engineers", "Built microservices architecture", "Reduced latency by 40%"]
+    },
+    {
+      "company": "StartupCo",
+      "title": "Software Engineer",
+      "start": "2016-06",
+      "end": "2020-01",
+      "highlights": ["Full-stack React and Node.js development", "Implemented CI/CD pipeline"]
+    }
+  ],
+  "education": [
+    {
+      "institution": "MIT",
+      "degree": "BS Computer Science",
+      "start": "2012",
+      "end": "2016"
+    }
+  ],
+  "skills": ["TypeScript", "React", "Node.js", "Python", "AWS", "Docker", "PostgreSQL", "GraphQL"],
+  "certifications": ["AWS Solutions Architect Associate", "Certified Kubernetes Administrator"],
+  "projects": [
+    { "name": "Open Source CLI Tool", "description": "A developer productivity tool with 2k GitHub stars" }
+  ],
+  "languages": ["English", "Spanish"],
+  "volunteer": [],
+  "publications": [],
+  "awards": []
+}
