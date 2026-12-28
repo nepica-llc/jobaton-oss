@@ -10,7 +10,7 @@
     "test": "tsx src/lib/resumeNormalize.test.ts"
   },
   "dependencies": {
-    "docx": "9.5.1",
+    "docx": "9.21.0",
     "lucide-react": "^0.453.0",
     "pdfjs-dist": "^4.8.69",
     "react": "^18.3.1",
