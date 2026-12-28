@@ -34,12 +34,16 @@ function waitForPort(port: number, timeout = 15000): Promise<void> {
 
 function killPort(port: number) {
   try {
-    const out = execSync(`netstat -ano | findstr :${port} | findstr LISTEN`, { encoding: "utf8", timeout: 3000 });
-    for (const line of out.trim().split("\n")) {
-      const pid = line.trim().split(/\s+/).pop();
-      if (pid && pid !== "0") {
-        try { execSync(`taskkill /PID ${pid} /T /F`, { timeout: 3000, stdio: "ignore" }); } catch {}
+    if (process.platform === "win32") {
+      const out = execSync(`netstat -ano | findstr :${port} | findstr LISTEN`, { encoding: "utf8", timeout: 3000 });
+      for (const line of out.trim().split("\n")) {
+        const pid = line.trim().split(/\s+/).pop();
+        if (pid && pid !== "0") {
+          try { execSync(`taskkill /PID ${pid} /T /F`, { timeout: 3000, stdio: "ignore" }); } catch {}
+        }
       }
+    } else {
+      execSync(`lsof -ti :${port} | xargs -r kill -9`, { timeout: 3000, stdio: "ignore" });
     }
   } catch {}
 }
