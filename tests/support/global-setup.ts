@@ -34,12 +34,16 @@ function waitForPort(port: number, timeout = 15000): Promise<void> {
 
 function killPort(port: number) {
   try {
-    const out = execSync(`netstat -ano | findstr :${port} | findstr LISTEN`, { encoding: "utf8", timeout: 3000 });
-    for (const line of out.trim().split("\n")) {
-      const pid = line.trim().split(/\s+/).pop();
-      if (pid && pid !== "0") {
-        try { execSync(`taskkill /PID ${pid} /T /F`, { timeout: 3000, stdio: "ignore" }); } catch {}
+    if (process.platform === "win32") {
+      const out = execSync(`netstat -ano | findstr :${port} | findstr LISTEN`, { encoding: "utf8", timeout: 3000 });
+      for (const line of out.trim().split("\n")) {
+        const pid = line.trim().split(/\s+/).pop();
+        if (pid && pid !== "0") {
+          try { execSync(`taskkill /PID ${pid} /T /F`, { timeout: 3000, stdio: "ignore" }); } catch {}
+        }
       }
+    } else {
+      execSync(`lsof -ti :${port} | xargs -r kill -9`, { timeout: 3000, stdio: "ignore" });
     }
   } catch {}
 }
@@ -110,14 +114,21 @@ export default async function globalSetup() {
   const port = await provider.start(PROVIDER_PORT);
   process.env.E2E_PROVIDER_PORT = String(port);
 
+  // Capture stderr for diagnostics on startup failure
+  function collectStderr(proc: ChildProcess): () => string {
+    const chunks: string[] = [];
+    proc.stderr?.on("data", (d: Buffer) => chunks.push(d.toString()));
+    proc.stdout?.resume();
+    return () => chunks.join("").slice(-2000);
+  }
+
   // Start API server (pipe stdio to prevent buffer backpressure stall)
   const apiProc = spawn("node", ["--import", "tsx", path.join(PROJECT_ROOT, "api/src/index.ts")], {
     cwd: PROJECT_ROOT,
     env: { ...process.env, API_PORT: String(API_PORT), DATA_DIR: testDataDir, HOST: "127.0.0.1", NODE_ENV: "test" },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  apiProc.stdout?.resume();
-  apiProc.stderr?.resume();
+  const apiStderr = collectStderr(apiProc);
 
   // Start Vite dev server (pipe stdio to prevent buffer backpressure stall)
   const viteBin = path.resolve(PROJECT_ROOT, "node_modules/vite/bin/vite.js");
@@ -126,10 +137,15 @@ export default async function globalSetup() {
     env: { ...process.env, API_PORT: String(API_PORT) },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  viteProc.stdout?.resume();
-  viteProc.stderr?.resume();
+  const viteStderr = collectStderr(viteProc);
 
-  await Promise.all([waitForPort(API_PORT, 30000), waitForPort(WEB_PORT, 30000)]);
+  const startupTimeout = process.env.CI ? 60000 : 30000;
+  try {
+    await Promise.all([waitForPort(API_PORT, startupTimeout), waitForPort(WEB_PORT, startupTimeout)]);
+  } catch (err) {
+    console.error(`[global-setup] Server startup failed.\n  API stderr: ${apiStderr()}\n  Vite stderr: ${viteStderr()}`);
+    throw err;
+  }
 
   return async () => {
     // Kill child processes directly
