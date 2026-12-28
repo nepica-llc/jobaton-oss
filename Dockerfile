@@ -29,12 +29,9 @@ RUN pnpm --filter web build
 # Build API (tsup → api/dist/)
 RUN pnpm --filter api build
 
-# --- Stage 2: Native module compilation ---
-FROM node:22-slim AS deps
-RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
-COPY --from=build /app/api/package.json ./package.json
-RUN npm install --omit=dev
+# --- Stage 2: Production deps via pnpm deploy (resolves symlinks) ---
+FROM build AS deps
+RUN pnpm --filter api deploy --prod /app/api-deploy
 
 # --- Stage 3: Production runtime (no build tools) ---
 FROM node:22-slim AS runtime
@@ -43,7 +40,7 @@ WORKDIR /app
 COPY --from=build /app/api/dist ./dist
 COPY --from=build /app/api/package.json ./package.json
 COPY --from=build /app/web/dist ./public
-COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/api-deploy/node_modules ./node_modules
 
 RUN mkdir -p /app/data && \
     addgroup --system appgroup && adduser --system --ingroup appgroup appuser && \

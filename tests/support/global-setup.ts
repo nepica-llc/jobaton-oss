@@ -32,7 +32,19 @@ function waitForPort(port: number, timeout = 15000): Promise<void> {
   });
 }
 
-function killPort(port: number) {
+function killProc(proc: ChildProcess) {
+  if (!proc.pid) return;
+  try {
+    if (process.platform === "win32") {
+      execSync(`taskkill /PID ${proc.pid} /T /F`, { timeout: 3000, stdio: "ignore" });
+    } else {
+      process.kill(proc.pid, "SIGKILL");
+    }
+  } catch {}
+}
+
+// Only used at startup to clear leftovers from a crashed prior run on these test-specific ports
+function killPortListeners(port: number) {
   try {
     if (process.platform === "win32") {
       const out = execSync(`netstat -ano | findstr :${port} | findstr LISTEN`, { encoding: "utf8", timeout: 3000 });
@@ -43,7 +55,7 @@ function killPort(port: number) {
         }
       }
     } else {
-      execSync(`lsof -ti :${port} | xargs -r kill -9`, { timeout: 3000, stdio: "ignore" });
+      execSync(`lsof -ti tcp:${port} -s tcp:listen | xargs -r kill -9`, { timeout: 3000, stdio: "ignore" });
     }
   } catch {}
 }
@@ -62,9 +74,9 @@ export default async function globalSetup() {
     }
   }
 
-  // Kill any leftover processes from crashed runs
-  killPort(API_PORT);
-  killPort(WEB_PORT);
+  // Kill any leftover listeners from crashed prior runs
+  killPortListeners(API_PORT);
+  killPortListeners(WEB_PORT);
 
   // Start mock AI provider
   provider = createProviderServer();
@@ -148,13 +160,8 @@ export default async function globalSetup() {
   }
 
   return async () => {
-    // Kill child processes directly
-    try { apiProc.kill(); } catch {}
-    try { viteProc.kill(); } catch {}
+    killProc(apiProc);
+    killProc(viteProc);
     await provider.stop();
-    // Force-kill anything still on the ports (handles sandbox environments)
-    killPort(API_PORT);
-    killPort(WEB_PORT);
-    killPort(PROVIDER_PORT);
   };
 }
