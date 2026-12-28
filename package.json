@@ -6,9 +6,20 @@
   "scripts": {
     "dev": "concurrently \"pnpm --filter api dev\" \"pnpm --filter web dev\"",
     "build": "pnpm --filter web build && pnpm --filter api build",
-    "start": "node api/dist/index.js"
+    "start": "node api/dist/index.js",
+    "test:e2e": "playwright test --project=chromium-desktop",
+    "test:e2e:smoke": "playwright test --project=chromium-desktop --grep @smoke",
+    "test:e2e:all": "playwright test",
+    "test:e2e:report": "playwright show-report",
+    "audit:dependencies": "pnpm audit --audit-level=high",
+    "licenses:report": "pnpm licenses list --json",
+    "verify:lockfile": "pnpm install --frozen-lockfile --ignore-scripts"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "@playwright/test": "^1.66.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^8.2.2",
+    "tsx": "^4.23.1",
+    "vite": "^5.4.21"
   }
 }

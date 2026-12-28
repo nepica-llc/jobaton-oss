@@ -143,7 +143,7 @@ export default function SettingsPage() {
   return (
     <div className="animate-fade-in max-w-2xl">
       <h1 className="text-lg font-semibold text-white mb-1">Settings</h1>
-      <p className="text-sm text-[#666] mb-6">Configure your AI provider. You can add keys for multiple providers and switch between them.</p>
+      <p className="text-sm text-[#888] mb-6">Configure your AI provider. You can add keys for multiple providers and switch between them.</p>
 
       {/* Active provider indicator */}
       <div className="flex items-center gap-2 mb-5 px-4 py-2.5 glass-card rounded-lg text-sm">
@@ -226,7 +226,7 @@ export default function SettingsPage() {
             {saving ? "Saving..." : "Save"}
           </button>
         </div>
-        <p className="mt-2 text-xs text-[#555]">
+        <p className="mt-2 text-xs text-[#777]">
           Get your key from{" "}
           <a href={currentProvider.docsUrl} target="_blank" rel="noopener noreferrer" className="text-[#028FA2] hover:underline">
             {currentProvider.docsLabel}
@@ -269,7 +269,7 @@ export default function SettingsPage() {
           </div>
         )}
 
-        <p className="mt-3 text-[0.667rem] text-[#555]">Folder structure: Job Tracker.csv, [Company] - [Title]/Tailored Resume.docx, Cover Letter.docx</p>
+        <p className="mt-3 text-[0.667rem] text-[#777]">Folder structure: Job Tracker.csv, [Company] - [Title]/Tailored Resume.docx, Cover Letter.docx</p>
       </div>
     </div>
   );

@@ -60,7 +60,7 @@ export default function Dashboard() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-lg font-semibold text-white">{greeting()}{firstName ? `, ${firstName}` : ""}</h1>
-        <p className="text-sm text-[#666] mt-0.5">Welcome back. Here is where your job search stands.</p>
+        <p className="text-sm text-[#888] mt-0.5">Welcome back. Here is where your job search stands.</p>
       </div>
 
       {/* Empty state */}
@@ -68,7 +68,7 @@ export default function Dashboard() {
         <div className="glass-card p-8 text-center max-w-lg mx-auto">
           <Briefcase className="h-10 w-10 text-[#028FA2] mx-auto mb-3" />
           <h2 className="text-base font-semibold text-white">Get started</h2>
-          <p className="text-sm text-[#666] mt-1 mb-5">Upload your resume and add your first job to begin.</p>
+          <p className="text-sm text-[#888] mt-1 mb-5">Upload your resume and add your first job to begin.</p>
           <div className="flex justify-center gap-3">
             <Link to="/resume" className="glass-btn-primary flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg"><FileText className="h-4 w-4" /> Upload Resume</Link>
             <Link to="/jobs" className="glass-btn flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg"><Briefcase className="h-4 w-4" /> Add a Job</Link>
@@ -105,18 +105,18 @@ export default function Dashboard() {
         return (
         <div className="space-y-4">
           {/* Stat cards */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {statCards.map(({ to, icon: Icon, color, value, label, hint }) => (
-              <Link key={label} to={to} className="glass-card p-5 group transition-all hover:-translate-y-0.5">
+              <Link key={label} to={to} className="glass-card p-5 group transition-all hover:-translate-y-0.5 overflow-hidden">
                 <div className="flex items-start justify-between">
                   <div className="h-9 w-9 rounded-lg flex items-center justify-center" style={{ background: `${color}1f` }}>
                     <Icon className="h-4 w-4" style={{ color }} aria-hidden="true" />
                   </div>
-                  <ArrowRight className="h-3.5 w-3.5 text-[#555] opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 text-[#777] opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
                 </div>
                 <p className="text-2xl font-semibold text-white mt-4 leading-none">{value}</p>
-                <p className="text-xs font-medium text-[#888] mt-1.5">{label}</p>
-                <p className="text-[0.667rem] text-[#555] mt-0.5">{hint}</p>
+                <p className="text-xs font-medium text-[#888] mt-1.5 truncate">{label}</p>
+                <p className="text-[0.667rem] text-[#777] mt-0.5 truncate">{hint}</p>
               </Link>
             ))}
           </div>
@@ -126,8 +126,8 @@ export default function Dashboard() {
               {/* Pipeline */}
               <div className="glass-card p-5 lg:col-span-3">
                 <div className="flex items-baseline justify-between mb-4">
-                  <h3 className="text-[0.867rem] font-medium text-white">Application pipeline</h3>
-                  <span className="text-xs text-[#555]">{stats.jobs} jobs</span>
+                  <h2 className="text-[0.867rem] font-medium text-white">Application pipeline</h2>
+                  <span className="text-xs text-[#777]">{stats.jobs} jobs</span>
                 </div>
                 <div className="flex h-2.5 rounded-full overflow-hidden mb-5" style={{ background: track }} role="img"
                   aria-label={pipeline.map(({ key, label }) => `${label} ${stats.statusBreakdown[key] || 0}`).join(", ")}>
@@ -143,16 +143,16 @@ export default function Dashboard() {
                       <div key={key}>
                         <div className="flex items-center gap-1.5">
                           <span className="h-2 w-2 rounded-full shrink-0" style={{ background: color }} />
-                          <span className="text-[0.667rem] text-[#666] truncate">{label}</span>
+                          <span className="text-[0.667rem] text-[#888] truncate">{label}</span>
                         </div>
                         <p className="text-lg font-semibold text-white mt-1 leading-none">{count}</p>
-                        <p className="text-[0.667rem] text-[#555] mt-1">{pct(count, stats.jobs)}%</p>
+                        <p className="text-[0.667rem] text-[#777] mt-1">{pct(count, stats.jobs)}%</p>
                       </div>
                     );
                   })}
                 </div>
 
-                <h4 className="text-[0.667rem] font-medium uppercase tracking-wider text-[#555] mt-6 mb-2">Recently updated</h4>
+                <h3 className="text-[0.667rem] font-medium uppercase tracking-wider text-[#777] mt-6 mb-2">Recently updated</h3>
                 <ul className="divide-y divide-[rgba(128,128,128,0.12)]">
                   {stats.recent.map((job) => {
                     const st = pipeline.find((p) => p.key === job.status);
@@ -161,10 +161,10 @@ export default function Dashboard() {
                         <Link to={`/jobs/${job.id}`} className="flex items-center gap-3 py-2 group">
                           <span className="h-2 w-2 rounded-full shrink-0" style={{ background: st?.color || "#a1a1aa" }} />
                           <span className="flex-1 min-w-0 truncate text-xs text-white">
-                            {job.title || "Untitled job"}{job.company && <span className="text-[#666]"> at {job.company}</span>}
+                            {job.title || "Untitled job"}{job.company && <span className="text-[#888]"> at {job.company}</span>}
                           </span>
-                          <span className="text-[0.667rem] text-[#555] shrink-0">{st?.label || job.status}</span>
-                          <ArrowRight className="h-3 w-3 text-[#555] group-hover:text-[#028FA2] transition-colors shrink-0" aria-hidden="true" />
+                          <span className="text-[0.667rem] text-[#777] shrink-0">{st?.label || job.status}</span>
+                          <ArrowRight className="h-3 w-3 text-[#777] group-hover:text-[#028FA2] transition-colors shrink-0" aria-hidden="true" />
                         </Link>
                       </li>
                     );
@@ -175,15 +175,15 @@ export default function Dashboard() {
               {/* Prep progress */}
               <div className="glass-card p-5 lg:col-span-2">
                 <div className="flex items-baseline justify-between mb-4">
-                  <h3 className="text-[0.867rem] font-medium text-white">Prep progress</h3>
-                  <span className="text-xs text-[#555]">{pct(prepDone, stats.jobs * 5)}% done</span>
+                  <h2 className="text-[0.867rem] font-medium text-white">Prep progress</h2>
+                  <span className="text-xs text-[#777]">{pct(prepDone, stats.jobs * 5)}% done</span>
                 </div>
                 <div className="space-y-3">
                   {prep.map(({ label, count, icon: Icon }) => (
                     <div key={label}>
                       <div className="flex items-center justify-between mb-1">
                         <span className="flex items-center gap-1.5 text-xs text-[#888]"><Icon className="h-3.5 w-3.5" aria-hidden="true" />{label}</span>
-                        <span className="text-[0.667rem] text-[#555]">{count}/{stats.jobs}</span>
+                        <span className="text-[0.667rem] text-[#777]">{count}/{stats.jobs}</span>
                       </div>
                       <div className="h-1.5 rounded-full overflow-hidden" style={{ background: track }}>
                         <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct(count, stats.jobs)}%`, background: "#028FA2" }} />

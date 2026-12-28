@@ -6,8 +6,8 @@
 # --- Stage 1: Install + Build ---
 FROM node:22-slim AS build
 RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
-# Pinned pnpm (matches lockfileVersion 9.0); npm avoids corepack signature-key failures
-RUN npm install -g pnpm@9.15.9
+# Pinned pnpm to match the version that generated pnpm-lock.yaml
+RUN npm install -g pnpm@12.30.1
 WORKDIR /app
 
 # Copy workspace config
@@ -29,23 +29,27 @@ RUN pnpm --filter web build
 # Build API (tsup → api/dist/)
 RUN pnpm --filter api build
 
-# --- Stage 2: Production runtime ---
-FROM node:22-slim AS runtime
+# --- Stage 2: Native module compilation ---
+FROM node:22-slim AS deps
 RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-
-# Copy built API
-COPY --from=build /app/api/dist ./dist
 COPY --from=build /app/api/package.json ./package.json
-
-# Copy built frontend to be served as static files
-COPY --from=build /app/web/dist ./public
-
-# Install production deps (better-sqlite3 needs native build)
 RUN npm install --omit=dev
 
-# Create data directory
-RUN mkdir -p /app/data
+# --- Stage 3: Production runtime (no build tools) ---
+FROM node:22-slim AS runtime
+WORKDIR /app
+
+COPY --from=build /app/api/dist ./dist
+COPY --from=build /app/api/package.json ./package.json
+COPY --from=build /app/web/dist ./public
+COPY --from=deps /app/node_modules ./node_modules
+
+RUN mkdir -p /app/data && \
+    addgroup --system appgroup && adduser --system --ingroup appgroup appuser && \
+    chown -R appuser:appgroup /app/data
+
+USER appuser
 
 EXPOSE 3001
 

@@ -1,0 +1,61 @@
+name: Dependency security
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "api/package.json"
+      - "web/package.json"
+      - ".github/workflows/dependency-security.yml"
+      - ".github/dependabot.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "api/package.json"
+      - "web/package.json"
+      - ".github/workflows/dependency-security.yml"
+      - ".github/dependabot.yml"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies from the lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Verify the lockfile is unchanged
+        run: git diff --exit-code -- package.json api/package.json web/package.json pnpm-lock.yaml
+
+      - name: Audit production and development dependencies
+        run: pnpm audit --audit-level=high
+
+      - name: Export dependency license inventory
+        run: pnpm licenses list --json > dependency-licenses.json
+
+      - name: Upload license inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-licenses
+          path: dependency-licenses.json
+

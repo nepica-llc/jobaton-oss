@@ -9,7 +9,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <App />
-      <Toaster position="top-right" richColors />
+      <Toaster position="top-right" richColors toastOptions={{ style: { maxWidth: 360, wordBreak: "break-word" } }} />
     </BrowserRouter>
   </React.StrictMode>
 );

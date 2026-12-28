@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --port 5173",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "tsx src/lib/resumeNormalize.test.ts"
   },
   "dependencies": {
     "docx": "9.5.1",

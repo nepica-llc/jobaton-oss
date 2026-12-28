@@ -44,6 +44,11 @@ body {
   color: #e5e5e5;
   box-shadow: 0 0 8px rgba(255,255,255,0.03);
 }
+:root.dark .glass-btn:focus-visible,
+:root.dark .glass-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(2,143,162,0.5);
+}
 
 :root.dark .glass-btn-primary {
   background: transparent;

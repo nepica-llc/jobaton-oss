@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Mail, Sparkles, Copy, Download, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import LetterPaper from "@/components/LetterPaper";
 import { api } from "@/lib/api";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 export default function CoverLetter() {
   const [resumes, setResumes] = useState<any[]>([]);
@@ -58,15 +59,16 @@ export default function CoverLetter() {
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const confirmDelete = useCallback(async () => {
+    if (!deleteTarget) return;
     try {
-      await api.deleteCoverLetter(id);
-      setSavedLetters((prev) => prev.filter((l) => l.id !== id));
+      await api.deleteCoverLetter(deleteTarget);
+      setSavedLetters((prev) => prev.filter((l) => l.id !== deleteTarget));
       toast.success("Deleted");
-    } catch (err: any) {
-      toast.error(err.message);
-    }
-  };
+    } catch (err: any) { toast.error(err.message); }
+    setDeleteTarget(null);
+  }, [deleteTarget]);
 
   return (
     <div className="animate-fade-in max-w-4xl">
@@ -152,7 +154,7 @@ export default function CoverLetter() {
                       <p className="text-sm text-gray-700 truncate max-w-[200px]">{l.content?.slice(0, 60)}...</p>
                       <p className="text-xs text-gray-400">{l.tone} · {new Date(l.created_at).toLocaleDateString()}</p>
                     </div>
-                    <button onClick={(e) => { e.stopPropagation(); handleDelete(l.id); }} className="p-1 text-gray-400 hover:text-red-500">
+                    <button onClick={(e) => { e.stopPropagation(); setDeleteTarget(l.id); }} className="p-1 text-gray-400 hover:text-red-500">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -162,6 +164,7 @@ export default function CoverLetter() {
           )}
         </div>
       </div>
+      <ConfirmDialog open={!!deleteTarget} title="Delete cover letter?" description="This cover letter will be permanently removed." onConfirm={confirmDelete} onCancel={() => setDeleteTarget(null)} />
     </div>
   );
 }

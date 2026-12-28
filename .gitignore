@@ -5,3 +5,10 @@ data
 *.log
 .DS_Store
 Thumbs.db
+
+# E2E test artifacts
+.test-data/
+.test-sync/
+.round04-data/
+test-results/
+playwright-report/

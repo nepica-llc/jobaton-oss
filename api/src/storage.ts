@@ -8,6 +8,7 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 const dbPath = path.join(DATA_DIR, "jobaton.db");
 const db = new Database(dbPath);
 db.pragma("journal_mode = WAL");
+db.pragma("foreign_keys = ON");
 
 // ─── Schema ─────────────────────────────────────────────────────────────────
 db.exec(`
@@ -43,6 +44,20 @@ db.exec(`
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS lesson_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id TEXT NOT NULL,
+    profile_id TEXT NOT NULL,
+    key TEXT NOT NULL,
+    fresh INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending',
+    error TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(job_id, key, status)
+  );
+  CREATE INDEX IF NOT EXISTS idx_lt_job ON lesson_tasks(job_id, status);
 `);
 
 // ─── Profiles migration ─────────────────────────────────────────────────────
@@ -57,6 +72,7 @@ for (const t of DATA_TABLES) {
 if (!hasColumn("profile", "name")) db.exec("ALTER TABLE profile ADD COLUMN name TEXT");
 db.prepare("INSERT OR IGNORE INTO profile (id, data, updated_at, name) VALUES ('default', 'null', ?, 'Default')").run(new Date().toISOString());
 db.exec("UPDATE profile SET name = 'Default' WHERE id = 'default' AND name IS NULL");
+for (const t of DATA_TABLES) db.exec(`CREATE INDEX IF NOT EXISTS idx_${t}_pid ON ${t}(profile_id)`);
 
 export function listProfiles(): { id: string; name: string }[] {
   return db.prepare("SELECT id, COALESCE(name, id) AS name FROM profile ORDER BY id = 'default' DESC, rowid").all() as any[];
@@ -167,4 +183,45 @@ export function getJobsByStatus(pid: string, status?: string): any[] {
 
 export function writeCollection<T = unknown>(_table: string, _data: T[]): void {
   // Legacy compat - no-op
+}
+
+// ─── Lesson task queue (durable) ───────────────────────────────────────────
+export function enqueueLessonTask(jobId: string, profileId: string, key: string, fresh: boolean): void {
+  const now = new Date().toISOString();
+  db.prepare(`INSERT OR IGNORE INTO lesson_tasks (job_id, profile_id, key, fresh, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'pending', ?, ?)`).run(jobId, profileId, key, fresh ? 1 : 0, now, now);
+  if (fresh) db.prepare("UPDATE lesson_tasks SET fresh = 1, updated_at = ? WHERE job_id = ? AND key = ? AND status = 'pending'").run(now, jobId, key);
+}
+
+export function nextLessonTask(jobId: string): { id: number; key: string; fresh: boolean; profileId: string } | undefined {
+  const row = db.prepare("SELECT id, key, fresh, profile_id FROM lesson_tasks WHERE job_id = ? AND status = 'pending' ORDER BY id LIMIT 1").get(jobId) as any;
+  if (!row) return undefined;
+  db.prepare("UPDATE lesson_tasks SET status = 'running', updated_at = ? WHERE id = ?").run(new Date().toISOString(), row.id);
+  return { id: row.id, key: row.key, fresh: !!row.fresh, profileId: row.profile_id };
+}
+
+export function completeLessonTask(id: number): void {
+  db.prepare("DELETE FROM lesson_tasks WHERE id = ?").run(id);
+}
+
+export function failLessonTask(id: number, error: string): void {
+  db.prepare("UPDATE lesson_tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?").run(error, new Date().toISOString(), id);
+}
+
+export function getLessonQueueStatus(jobId: string): { pending: string[]; failed: { key: string; error: string }[] } {
+  const pending = (db.prepare("SELECT key FROM lesson_tasks WHERE job_id = ? AND status IN ('pending', 'running') ORDER BY id").all(jobId) as any[]).map(r => r.key);
+  const failed = (db.prepare("SELECT key, error FROM lesson_tasks WHERE job_id = ? AND status = 'failed' ORDER BY id").all(jobId) as any[]).map(r => ({ key: r.key, error: r.error }));
+  return { pending, failed };
+}
+
+export function clearLessonFailures(jobId: string): void {
+  db.prepare("DELETE FROM lesson_tasks WHERE job_id = ? AND status = 'failed'").run(jobId);
+}
+
+export function recoverStaleTasks(): number {
+  const result = db.prepare("UPDATE lesson_tasks SET status = 'pending', updated_at = ? WHERE status = 'running'").run(new Date().toISOString());
+  return result.changes;
+}
+
+export function deleteLessonTasks(jobId: string): void {
+  db.prepare("DELETE FROM lesson_tasks WHERE job_id = ?").run(jobId);
 }

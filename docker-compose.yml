@@ -26,6 +26,8 @@ services:
     depends_on:
       - jobspy
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
 
   jobspy:
     build: ./jobspy
@@ -34,6 +36,8 @@ services:
     volumes:
       - jobspy_cache:/tmp/jobspy_cache
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   jobaton_data:

@@ -41,7 +41,7 @@ export default function Layout() {
             <Link to="/" className="flex items-center gap-2 shrink-0 hover:opacity-80 transition-opacity">
               <img src="/logo.png" alt="Jobaton" className="h-6 w-6 rounded object-contain" />
               <span className={`font-semibold text-sm text-white`}>
-                Jobaton <span className={`text-[0.667rem] font-normal text-[#555]`}>OSS</span>
+                Jobaton <span className={`text-[0.667rem] font-normal text-[#777]`}>OSS</span>
               </span>
             </Link>
 
@@ -53,7 +53,7 @@ export default function Layout() {
                   end={to === "/"}
                   data-tour={`nav-${to}`}
                   className={({ isActive }) =>
-                    `flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[0.867rem] font-medium transition-all whitespace-nowrap ${
+                    `flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[0.867rem] font-medium transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#028FA2]/50 ${
                       isActive
                         ? "text-white bg-white/[0.06]"
                         : "text-[#888] hover:text-white"
@@ -82,7 +82,7 @@ export default function Layout() {
       </header>
 
       {/* Main content */}
-      <main className="flex-1">
+      <main className="flex-1 overflow-x-hidden">
         <div className="max-w-[1440px] mx-auto px-8 py-8">
           <Outlet />
         </div>
@@ -91,7 +91,7 @@ export default function Layout() {
 
       {/* Footer */}
       <footer className="glass-footer py-3">
-        <div className={`max-w-[1440px] mx-auto px-8 flex items-center justify-between text-[0.733rem] text-[#555]`}>
+        <div className={`max-w-[1440px] mx-auto px-8 flex items-center justify-between text-[0.733rem] text-[#777]`}>
           <span>Jobaton OSS: self-hosted AI career toolkit</span>
           <a href="https://jobaton.com" target="_blank" rel="noopener noreferrer" className="hover:text-[#028FA2] transition-colors">
             jobaton.com

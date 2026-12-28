@@ -61,10 +61,17 @@ export default function Onboarding() {
     });
   }, []);
 
-  const markDone = () => {
+  const markDone = async () => {
     profileRef.current = { ...profileRef.current, onboarded: true };
+    try {
+      await api.saveProfile(profileRef.current);
+    } catch {
+      toast.error("Could not save your progress. Try again.");
+      profileRef.current = { ...profileRef.current, onboarded: false };
+      return false;
+    }
     setPhase("none");
-    return api.saveProfile(profileRef.current).catch(() => {});
+    return true;
   };
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -90,7 +97,7 @@ export default function Onboarding() {
 
   // ── Tour ──
   const begin = async () => {
-    markDone();
+    if (await markDone() === false) return;
     try {
       const job: any = await api.createJob(DEMO_JOB);
       setDemoId(job.id);
@@ -131,39 +138,43 @@ export default function Onboarding() {
         {phase === "setup" ? (
           <>
             <h2 id="onboarding-title" className="text-lg font-semibold text-white">Welcome to Jobaton</h2>
-            <p className="mt-2 text-sm text-[#aaa]">To get started, add your AI provider key. Every tool — resume parsing, ATS scoring, tailoring, cover letters, study guides, and interview prep — runs through it.</p>
+            <p className="mt-2 text-sm text-[#aaa]">To unlock AI-powered tools — resume parsing, ATS scoring, tailoring, cover letters, study guides, and interview prep — add your AI provider key.</p>
             <button
               onClick={() => { navigate("/settings"); }}
               className="glass-btn-primary mt-5 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg"
             >
-              <Settings className="h-4 w-4" /> Add API Key in Settings
+              <Settings className="h-4 w-4" /> Configure AI Provider
             </button>
-            <button onClick={() => { fetch("/api/health").then(r => r.json()).then(h => { if (h?.ai !== false) setPhase("upload"); }).catch(() => {}); }} className="mt-3 w-full text-xs text-[#028FA2] hover:underline">I've added it, continue</button>
-            <p className="mt-3 text-center text-[0.667rem] text-[#555]">An API key is required to use any AI features.</p>
+            <button onClick={() => { fetch("/api/health").then(r => r.json()).then(h => { if (h?.ai !== false) setPhase("upload"); else toast.error("AI provider is not configured yet. Add a key in Settings, or continue without AI."); }).catch(() => {}); }} className="mt-3 w-full text-xs text-[#028FA2] hover:underline">I've added it, continue</button>
+            <button onClick={() => setPhase("upload")} className="mt-2 w-full text-xs text-[#888] hover:text-white transition-colors">Continue without AI</button>
+            <p className="mt-3 text-center text-[0.667rem] text-[#777]">You can configure your AI provider later in Settings. AI-powered features will remain unavailable until a provider is configured.</p>
           </>
         ) : phase === "upload" ? (
           <>
             <h2 id="onboarding-title" className="text-lg font-semibold text-white">Welcome to Jobaton</h2>
-            <p className="mt-2 text-sm text-[#aaa]">Start with your resume. We'll fill in your profile from it, and every tool (ATS score, tailoring, cover letters, interview prep) works from it.</p>
+            <p className="mt-2 text-sm text-[#aaa]">{aiReady ? "Start with your resume. We'll fill in your profile from it, and every tool (ATS score, tailoring, cover letters, interview prep) works from it." : "Upload a resume to fill in your profile, or skip for now and add one later from the Resumes page."}</p>
             <input ref={fileRef} type="file" accept=".pdf" onChange={handleUpload} className="hidden" />
             <button
               onClick={() => fileRef.current?.click()}
-              disabled={!!busy}
+              disabled={!!busy || !aiReady}
               className="glass-btn-primary mt-5 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg disabled:opacity-50"
             >
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy}</> : <><Upload className="h-4 w-4" /> Upload resume (PDF)</>}
             </button>
-            <p className="mt-3 text-center text-[0.667rem] text-[#555]">A resume is required so every tool has something to work from.</p>
+            {!aiReady && <p className="mt-2 text-center text-[0.667rem] text-amber-400/80">Resume parsing requires an AI provider. Configure one in Settings to upload.</p>}
+            <button onClick={markDone} className="mt-3 w-full text-xs text-[#888] hover:text-white transition-colors">Skip for now</button>
+            <p className="mt-2 text-center text-[0.667rem] text-[#777]">You can upload a resume anytime from the Resumes page.</p>
           </>
         ) : (
           <>
             <h2 id="onboarding-title" className="text-lg font-semibold text-white">{filledFrom ? "Your profile is filled in" : "Want a quick tour?"}</h2>
             {filledFrom && <p className="mt-2 text-sm text-[#aaa]">We read {filledFrom === "your resume" ? "your resume" : `${filledFrom}'s resume`} and filled in your profile. You can check it on the Profile page any time.</p>}
             <p className="mt-2 text-sm text-[#aaa]">The tour takes about a minute and walks through a sample job step by step, so you can see what each tool does.</p>
-            <p className="mt-2 text-xs text-[#666]">You can create multiple profiles to tailor your search for different roles. Switch profiles from the sidebar.</p>
+            <p className="mt-2 text-xs text-[#888]">You can create multiple profiles to tailor your search for different roles. Switch profiles from the sidebar.</p>
             <button onClick={begin} className="glass-btn-primary mt-5 w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg">
               <Compass className="h-4 w-4" /> Start the tour
             </button>
+            <button onClick={markDone} className="mt-3 w-full text-xs text-[#888] hover:text-white transition-colors">Skip tour</button>
           </>
         )}
       </div>
@@ -228,11 +239,11 @@ function TourStep({ step, onBack, onNext, onSkip }: { step: number; onBack: () =
       <div className="fixed rounded-xl border border-white/10 bg-[#141414] p-4 shadow-2xl" style={cardStyle}>
         <div className="flex items-start justify-between gap-3">
           <h3 id="tour-title" className="text-sm font-semibold text-white">{s.title}</h3>
-          <button onClick={onSkip} aria-label="Skip the tour" className="text-[#666] hover:text-white"><X className="h-4 w-4" /></button>
+          <button onClick={onSkip} aria-label="Skip the tour" className="text-[#888] hover:text-white"><X className="h-4 w-4" /></button>
         </div>
         <p className="mt-1.5 text-xs leading-relaxed text-[#aaa]">{s.body}</p>
         <div className="mt-4 flex items-center justify-between">
-          <span className="text-[0.667rem] text-[#555]">{step + 1} of {STEPS.length}</span>
+          <span className="text-[0.667rem] text-[#777]">{step + 1} of {STEPS.length}</span>
           <div className="flex items-center gap-2">
             <button onClick={onSkip} className="px-2 py-1 text-xs text-[#888] hover:text-white">Skip tour</button>
             {step > 0 && <button onClick={onBack} className="px-3 py-1.5 text-xs rounded-md border border-white/10 text-[#ccc] hover:text-white">Back</button>}

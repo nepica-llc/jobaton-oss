@@ -2,12 +2,25 @@ import express from "express";
 import cors from "cors";
 import path from "node:path";
 import fs from "node:fs";
-import { readCollection, upsert, remove, getSettings, saveSettings, getById, getProfile, saveProfile, getJobsByStatus, listProfiles, profileExists, createProfile, renameProfile, resetProfile, deleteProfile } from "./storage.js";
+import { readCollection, upsert, remove, getSettings, saveSettings, getById, getProfile, saveProfile, getJobsByStatus, listProfiles, profileExists, createProfile, renameProfile, resetProfile, deleteProfile, enqueueLessonTask, nextLessonTask, completeLessonTask, failLessonTask, getLessonQueueStatus, clearLessonFailures, recoverStaleTasks, deleteLessonTasks } from "./storage.js";
 import OpenAI from "openai";
 import { guardTailoredResume } from "./resumeGuard.js";
 import { ATS_METHOD, MIN_JOB_DESCRIPTION, MIN_RESUME, checkRequirements, keywordCoverage, computeAtsScore, studyCoverage } from "./scoring.js";
 import { v4 as uuid } from "uuid";
 import { Document, Packer, Paragraph, TextRun } from "docx";
+
+function safeErrorMessage(err: any): string {
+  const raw = typeof err?.message === "string" ? err.message : "Unknown error";
+  if (err?.status === 401 || /invalid.*key|auth|unauthorized|api.key/i.test(raw)) return "Invalid API key. Check your credentials in Settings.";
+  if (err?.status === 429 || /rate.limit|too.many.requests/i.test(raw)) return "Rate limited by your AI provider. Wait a moment and try again.";
+  if (err?.status === 402 || /insufficient.*funds|quota|credits|billing/i.test(raw)) return "Insufficient credits with your AI provider. Check your account balance.";
+  if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|network/i.test(raw)) return "Could not reach the AI provider. Check your connection and try again.";
+  if (/model.*not.*found|does not exist|unsupported.*model/i.test(raw)) return "The configured AI model is not available. Check the model name in Settings.";
+  if (/JSON|parse|Unexpected token/i.test(raw)) return "Received an invalid response from the AI provider. Try again.";
+  if (/sk-|key-|Bearer|\/home\/|\/Users\/|[A-Z]:\\|OPENAI|ANTHROPIC/i.test(raw)) return "An error occurred while communicating with the AI provider.";
+  if (raw.length > 200) return raw.slice(0, 150).replace(/\s\S*$/, "") + "…";
+  return raw;
+}
 
 const app = express();
 const PORT = Number(process.env.API_PORT) || 3001;
@@ -21,8 +34,10 @@ const HOST = process.env.HOST || "127.0.0.1";
 const safeDirName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "Untitled";
 
 function csvEscape(val: string): string {
-  if (/[,"\n\r]/.test(val)) return `"${val.replace(/"/g, '""')}"`;
-  return val;
+  let s = val;
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  if (/[,"\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
 }
 
 async function textToDocx(text: string): Promise<Buffer> {
@@ -77,6 +92,12 @@ async function syncAll(folder: string, profileId: string): Promise<{ jobs: numbe
 // UI is served same-origin (Vite proxy in dev, static in Docker), so cross-origin is off unless CORS_ORIGIN is set.
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") ?? false }));
 app.use(express.json({ limit: "10mb" }));
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 
 // ---------------------------------------------------------------------------
 // Active profile: the web app sends X-Profile-Id; data routes are scoped to it.
@@ -259,6 +280,7 @@ function keepServerLessons(incoming: any, stored: any) {
 }
 
 app.delete("/api/jobs/:id", (req, res) => {
+  deleteLessonTasks(req.params.id);
   remove("jobs", req.params.id, pid(res));
   res.json({ ok: true });
 });
@@ -295,6 +317,7 @@ function getAIClient(bodyKey?: string): { client: OpenAI; model: string } | null
       break;
     default:
       key = bodyKey || settings.openai_key || process.env.OPENAI_API_KEY;
+      if (settings.openai_base_url) baseURL = settings.openai_base_url;
       defaultModel = settings.openai_model || "gpt-4o-mini";
       break;
   }
@@ -328,7 +351,7 @@ app.post("/api/ai/chat", async (req, res) => {
     });
   } catch (err: any) {
     console.error("[ai/chat]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -361,7 +384,7 @@ Be specific and realistic. Use current market trends. Vary the companies and rol
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/search-jobs]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -386,7 +409,7 @@ app.get("/api/jobspy/search", async (req, res) => {
     res.json({ ok: true, ...data });
   } catch (err: any) {
     console.error("[jobspy/search]", err.message);
-    res.status(500).json({ ok: false, error: `JobSpy service unavailable: ${err.message}`, jobs: [] });
+    res.status(500).json({ ok: false, error: "JobSpy service unavailable. Check that the sidecar is running.", jobs: [] });
   }
 });
 
@@ -397,7 +420,7 @@ app.delete("/api/jobspy/cache", async (_req, res) => {
     const data = await response.json();
     res.json({ ok: true, ...data });
   } catch (err: any) {
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -438,7 +461,7 @@ If a field is not found, use an empty string or empty array. Never add commentar
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/parse-job]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -534,7 +557,7 @@ SKILLS FORMAT:
     res.json({ ok: true, data: parsed, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/tailor-resume]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -571,7 +594,7 @@ RULES:
     res.json({ ok: true, data: { coverLetter: noDash(completion.choices[0]?.message?.content || "") }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/cover-letter]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -665,7 +688,7 @@ FEEDBACK RULES:
     });
   } catch (err: any) {
     console.error("[ai/ats-score]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -701,7 +724,7 @@ Return JSON: {"facts": ["...", "..."]}`,
     res.json({ ok: true, data: { facts }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/company-facts]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -783,7 +806,7 @@ Output JSON:
     res.json({ ok: true, data: { ...guide, modules, coverage: { total: all.length, covered: cov.covered, uncovered: cov.uncovered } } });
   } catch (err: any) {
     console.error("[ai/study-guide]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -846,7 +869,7 @@ Output as JSON:
     res.json({ ok: true, data: JSON.parse(content), usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/study-content]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -931,28 +954,29 @@ Return ONLY valid JSON:
   };
 }
 
-// In-memory queue per job: "mod:lesson" keys waiting or running, and the last failures.
-// shortcut: lost on server restart (the client just shows those lessons as not generated), fine for a single self-hosted instance.
-// "fresh" holds keys the user asked to regenerate, replacing the existing lesson.
-const lessonQueues = new Map<string, { pending: string[]; fresh: Set<string>; failed: { key: string; error: string }[]; running: boolean }>();
+// Durable lesson queue backed by SQLite lesson_tasks table.
+// Recovers pending work after server restart; prevents duplicate AI calls.
+const runningJobs = new Set<string>();
 
-async function runLessonQueue(jobId: string, profileId: string, apiKey?: string) {
-  const q = lessonQueues.get(jobId);
-  if (!q || q.running) return;
-  q.running = true;
+recoverStaleTasks();
+
+async function runLessonQueue(jobId: string, apiKey?: string) {
+  if (runningJobs.has(jobId)) return;
+  runningJobs.add(jobId);
   try {
-    while (q.pending.length > 0) {
-      const key = q.pending[0];
-      const [mi, li] = key.split(":").map(Number);
+    let task;
+    while ((task = nextLessonTask(jobId))) {
+      const [mi, li] = task.key.split(":").map(Number);
       try {
         const ai = getAIClient(apiKey);
         if (!ai) throw new Error("No API key configured.");
-        const job: any = getById("jobs", jobId, profileId);
+        if (!profileExists(task.profileId)) throw new Error("Profile deleted");
+        const job: any = getById("jobs", jobId, task.profileId);
+        if (!job) throw new Error("Job deleted");
         const mod = job?.prep_data?.study_guide?.training?.[mi];
         const lesson = mod?.lessons?.[li];
         if (!lesson) throw new Error("Lesson not found");
-        const fresh = q.fresh.delete(key);
-        if (fresh || !lesson.sections?.length) {
+        if (task.fresh || !lesson.sections?.length) {
           const alreadyCovered: string[] = mod.lessons.flatMap((l: any, i: number) => (i === li ? [] : (l.sections || []).map((s: any) => s.heading))).filter((h: string, i: number, a: string[]) => h && a.indexOf(h) === i);
           const content = await generateLessonContent(ai, {
             skill: mod.skill || mod.title, moduleDescription: mod.description, requirements: Array.isArray(mod.requirements) ? mod.requirements : [], jobTitle: job.title || "", company: job.company || "",
@@ -960,23 +984,23 @@ async function runLessonQueue(jobId: string, profileId: string, apiKey?: string)
             allLessonTitles: mod.lessons.map((l: any) => l.title), alreadyCovered,
           });
           if (!content.sections.length) throw new Error("The AI returned an empty lesson. Try again.");
-          // Re-read: the user may have saved progress while the AI was working.
-          const latest: any = getById("jobs", jobId, profileId);
+          const latest: any = getById("jobs", jobId, task.profileId);
+          if (!latest) throw new Error("Job deleted during generation");
           const target = latest?.prep_data?.study_guide?.training?.[mi]?.lessons?.[li];
-          if (target && (fresh || !target.sections?.length)) {
+          if (target && (task.fresh || !target.sections?.length)) {
             Object.assign(target, content);
-            delete target.quizScore; // the old score was for the old questions
-            upsert("jobs", latest, profileId);
+            delete target.quizScore;
+            upsert("jobs", latest, task.profileId);
           }
         }
+        completeLessonTask(task.id);
       } catch (err: any) {
-        console.error("[lessons]", jobId, key, err.message);
-        q.failed.push({ key, error: err.message });
+        console.error("[lessons]", jobId, task.key, err.message);
+        failLessonTask(task.id, err.message);
       }
-      q.pending.shift();
     }
   } finally {
-    q.running = false;
+    runningJobs.delete(jobId);
   }
 }
 
@@ -989,24 +1013,20 @@ app.post("/api/jobs/:id/lessons", (req, res) => {
   if (!Array.isArray(items) || items.length === 0 || items.length > 100) return res.status(400).json({ ok: false, error: "items must be a list of {mod, lesson}" });
   const training = job.prep_data?.study_guide?.training;
   if (!Array.isArray(training)) return res.status(400).json({ ok: false, error: "Open the study guide once before generating lessons" });
-  const q = lessonQueues.get(job.id) || { pending: [], fresh: new Set<string>(), failed: [], running: false };
-  lessonQueues.set(job.id, q);
-  q.failed = [];
+  clearLessonFailures(job.id);
+  const profileId = pid(res);
   for (const it of items as any[]) {
     const mi = Number(it?.mod), li = Number(it?.lesson);
     if (!training[mi]?.lessons?.[li]) continue;
-    const key = `${mi}:${li}`;
-    if (it.fresh === true) q.fresh.add(key);
-    if (!q.pending.includes(key)) q.pending.push(key);
+    enqueueLessonTask(job.id, profileId, `${mi}:${li}`, it.fresh === true);
   }
-  runLessonQueue(job.id, pid(res), req.body?.apiKey);
-  res.json({ ok: true, data: { pending: q.pending, failed: q.failed } });
+  runLessonQueue(job.id, req.body?.apiKey);
+  res.json({ ok: true, data: getLessonQueueStatus(job.id) });
 });
 
 app.get("/api/jobs/:id/lessons", (req, res) => {
   if (!getById("jobs", req.params.id, pid(res))) return res.status(404).json({ ok: false, error: "Not found" });
-  const q = lessonQueues.get(req.params.id);
-  res.json({ ok: true, data: { pending: q?.pending || [], failed: q?.failed || [] } });
+  res.json({ ok: true, data: getLessonQueueStatus(req.params.id) });
 });
 
 // ---------------------------------------------------------------------------
@@ -1085,7 +1105,7 @@ CRITICAL RULES:
     res.json({ ok: true, data: { ...JSON.parse(content), stage }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/interview-prep]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -1124,7 +1144,7 @@ RULES:
     res.json({ ok: true, data: { content: noDash(completion.choices[0]?.message?.content || "") }, usage: completion.usage });
   } catch (err: any) {
     console.error("[ai/mock-interview]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    res.status(500).json({ ok: false, error: safeErrorMessage(err) });
   }
 });
 
@@ -1138,8 +1158,8 @@ app.post("/api/sync", async (req, res) => {
     const result = await syncAll(folder, pid(res));
     res.json({ ok: true, data: { folder, ...result } });
   } catch (err: any) {
-    console.error("[sync]", err.message);
-    res.status(500).json({ ok: false, error: err.message });
+    console.error("[sync]", err);
+    res.status(500).json({ ok: false, error: "Sync failed — check that the folder exists and is writable." });
   }
 });
 
@@ -1147,7 +1167,10 @@ app.post("/api/sync", async (req, res) => {
 // Serve frontend in production
 // ---------------------------------------------------------------------------
 app.use("/api", (err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  res.status(err.message === "Not found" ? 404 : 500).json({ ok: false, error: err.message });
+  const status = err.message === "Not found" ? 404 : 500;
+  const safe = status === 404 ? "Not found" : "Internal server error";
+  if (status === 500) console.error("[api]", err);
+  res.status(status).json({ ok: false, error: safe });
 });
 
 if (process.env.NODE_ENV === "production") {

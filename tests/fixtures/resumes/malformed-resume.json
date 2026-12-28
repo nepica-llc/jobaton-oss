@@ -1,0 +1,6 @@
+{
+  "name": "Malformed Resume",
+  "experience": "not an array",
+  "skills": null,
+  "education": 42
+}

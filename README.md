@@ -84,7 +84,7 @@ To access it from another device, place it behind a reverse proxy that adds auth
 ## Development
 
 ```bash
-pnpm install   # requires pnpm 9
+pnpm install   # requires pnpm 9+
 pnpm dev       # API and web app with hot reload
 ```
 
