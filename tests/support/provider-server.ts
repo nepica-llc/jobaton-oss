@@ -45,7 +45,6 @@ export function createProviderServer() {
       return;
     }
     if (req.url === "/__control/reset" && req.method === "POST") {
-      fixtures.length = 0;
       defaultFixture = { response: DEFAULT_CHAT_RESPONSE };
       requests.length = 0;
       res.writeHead(200, { "Content-Type": "application/json" });
@@ -90,7 +89,9 @@ export function createProviderServer() {
       }),
     stop: (): Promise<void> =>
       new Promise(resolve => {
+        server.closeAllConnections();
         server.close(() => resolve());
+        setTimeout(resolve, 2000);
       }),
     setDefault(fixture: ProviderFixture) { defaultFixture = fixture; },
     addFixture(fixture: ProviderFixture) { fixtures.push(fixture); },

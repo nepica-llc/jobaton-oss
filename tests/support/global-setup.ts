@@ -1,8 +1,11 @@
 import * as fs from "fs";
+import * as net from "net";
 import * as path from "path";
+import { spawn, execSync, type ChildProcess } from "child_process";
 import { createProviderServer, chatResponse } from "./provider-server.js";
-import { PROVIDER_PORT } from "./application.js";
+import { API_PORT, WEB_PORT, PROVIDER_PORT } from "./application.js";
 import {
+  JOB_PARSE_RESPONSE,
   ATS_ASSESSMENT_RESPONSE,
   COVER_LETTER_RESPONSE,
   STUDY_GUIDE_RESPONSE,
@@ -15,23 +18,61 @@ import {
 
 let provider: ReturnType<typeof createProviderServer>;
 
+function waitForPort(port: number, timeout = 15000): Promise<void> {
+  const start = Date.now();
+  return new Promise((resolve, reject) => {
+    function tryConnect() {
+      if (Date.now() - start > timeout) return reject(new Error(`Port ${port} not ready within ${timeout}ms`));
+      const socket = new net.Socket();
+      socket.once("connect", () => { socket.destroy(); resolve(); });
+      socket.once("error", () => { setTimeout(tryConnect, 200); });
+      socket.connect(port, "localhost");
+    }
+    tryConnect();
+  });
+}
+
+function killPort(port: number) {
+  try {
+    const out = execSync(`netstat -ano | findstr :${port} | findstr LISTEN`, { encoding: "utf8", timeout: 3000 });
+    for (const line of out.trim().split("\n")) {
+      const pid = line.trim().split(/\s+/).pop();
+      if (pid && pid !== "0") {
+        try { execSync(`taskkill /PID ${pid} /T /F`, { timeout: 3000, stdio: "ignore" }); } catch {}
+      }
+    }
+  } catch {}
+}
+
+const PROJECT_ROOT = process.env.PW_PROJECT_ROOT || path.resolve(__dirname, "../..");
+
 export default async function globalSetup() {
-  // Clean test database for isolation
-  const testDataDir = path.resolve(process.cwd(), ".test-data");
+  const testDataDir = path.resolve(PROJECT_ROOT, ".test-data");
   if (fs.existsSync(testDataDir)) {
     try {
       fs.rmSync(testDataDir, { recursive: true, force: true });
     } catch {
-      // DB might be locked from a crashed run; delete individual files
       for (const f of fs.readdirSync(testDataDir)) {
         try { fs.unlinkSync(path.join(testDataDir, f)); } catch {}
       }
     }
   }
 
+  // Kill any leftover processes from crashed runs
+  killPort(API_PORT);
+  killPort(WEB_PORT);
+
+  // Start mock AI provider
   provider = createProviderServer();
 
-  // Route AI responses based on prompt content
+  provider.addFixture({
+    match: (body) => JSON.stringify(body).includes("company") && JSON.stringify(body).includes("facts"),
+    response: chatResponse(JSON.stringify({ facts: ["Founded in 2020", "Based in San Francisco", "Series B funded", "250+ employees", "Cloud infrastructure platform", "Known for developer-first culture", "Recent expansion into AI/ML", "Strong engineering team focus"] })),
+  });
+  provider.addFixture({
+    match: (body) => JSON.stringify(body).includes("extract") && JSON.stringify(body).includes("job posting"),
+    response: JOB_PARSE_RESPONSE,
+  });
   provider.addFixture({
     match: (body) => JSON.stringify(body).includes("ats-score") || JSON.stringify(body).includes("requirements"),
     response: ATS_ASSESSMENT_RESPONSE,
@@ -68,7 +109,36 @@ export default async function globalSetup() {
   provider.setDefault({ response: chatResponse("Default test response from mock provider") });
   const port = await provider.start(PROVIDER_PORT);
   process.env.E2E_PROVIDER_PORT = String(port);
+
+  // Start API server (pipe stdio to prevent buffer backpressure stall)
+  const apiProc = spawn("node", ["--import", "tsx", path.join(PROJECT_ROOT, "api/src/index.ts")], {
+    cwd: PROJECT_ROOT,
+    env: { ...process.env, API_PORT: String(API_PORT), DATA_DIR: testDataDir, HOST: "127.0.0.1", NODE_ENV: "test" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  apiProc.stdout?.resume();
+  apiProc.stderr?.resume();
+
+  // Start Vite dev server (pipe stdio to prevent buffer backpressure stall)
+  const viteBin = path.resolve(PROJECT_ROOT, "node_modules/vite/bin/vite.js");
+  const viteProc = spawn("node", [viteBin, "--port", String(WEB_PORT), "--strictPort"], {
+    cwd: path.resolve(PROJECT_ROOT, "web"),
+    env: { ...process.env, API_PORT: String(API_PORT) },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  viteProc.stdout?.resume();
+  viteProc.stderr?.resume();
+
+  await Promise.all([waitForPort(API_PORT, 30000), waitForPort(WEB_PORT, 30000)]);
+
   return async () => {
+    // Kill child processes directly
+    try { apiProc.kill(); } catch {}
+    try { viteProc.kill(); } catch {}
     await provider.stop();
+    // Force-kill anything still on the ports (handles sandbox environments)
+    killPort(API_PORT);
+    killPort(WEB_PORT);
+    killPort(PROVIDER_PORT);
   };
 }

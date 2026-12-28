@@ -1,4 +1,5 @@
-import { test, expect } from "vitest";
+import { test } from "node:test";
+import assert from "node:assert/strict";
 import { guardTailoredResume } from "./resumeGuard.js";
 
 const resume = `Jane Doe
@@ -25,11 +26,11 @@ test("guardTailoredResume: keeps real credentials, removes invented ones", () =>
     resume,
   );
 
-  expect(sections[0].entries.length).toBe(1); // real degree kept, invented one dropped
-  expect(sections[1].lines).toEqual(["Okta Certified Professional (2021)"]); // only the real certificate kept
-  expect(sections[2].lines).toEqual(["Skills: Okta, SAML, SCIM, Python"]); // single skills grouped
-  expect(sections[3].type).toBe("projects"); // other sections untouched
-  expect(removed.length).toBe(3);
+  assert.equal(sections[0].entries.length, 1); // real degree kept, invented one dropped
+  assert.deepEqual(sections[1].lines, ["Okta Certified Professional (2021)"]); // only the real certificate kept
+  assert.deepEqual(sections[2].lines, ["Skills: Okta, SAML, SCIM, Python"]); // single skills grouped
+  assert.equal(sections[3].type, "projects"); // other sections untouched
+  assert.equal(removed.length, 3);
 });
 
 test("guardTailoredResume: drops fabricated experience, keeps real employer", () => {
@@ -40,9 +41,9 @@ test("guardTailoredResume: drops fabricated experience, keeps real employer", ()
     ] }],
     resume,
   );
-  expect(sections[0].entries.length).toBe(1);
-  expect(sections[0].entries[0].org).toBe("Acme Corp");
-  expect(removed).toContain("CTO, FakeStartup Inc");
+  assert.equal(sections[0].entries.length, 1);
+  assert.equal(sections[0].entries[0].org, "Acme Corp");
+  assert.ok(removed.includes("CTO, FakeStartup Inc"));
 });
 
 test("guardTailoredResume: empty experience section removed", () => {
@@ -50,7 +51,7 @@ test("guardTailoredResume: empty experience section removed", () => {
     [{ type: "experience", name: "EXPERIENCE", entries: [{ title: "VP", org: "Nowhere LLC", bullets: [] }] }],
     resume,
   );
-  expect(sections.length).toBe(0);
+  assert.equal(sections.length, 0);
 });
 
 test("guardTailoredResume: empty section removed rather than shown as bare heading", () => {
@@ -58,5 +59,5 @@ test("guardTailoredResume: empty section removed rather than shown as bare headi
     [{ type: "certifications", name: "CERTIFICATIONS", lines: ["CISSP"] }],
     "no certs here",
   );
-  expect(empty.sections.length).toBe(0);
+  assert.equal(empty.sections.length, 0);
 });

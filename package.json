@@ -10,7 +10,10 @@
     "test:e2e": "playwright test --project=chromium-desktop",
     "test:e2e:smoke": "playwright test --project=chromium-desktop --grep @smoke",
     "test:e2e:all": "playwright test",
-    "test:e2e:report": "playwright show-report"
+    "test:e2e:report": "playwright show-report",
+    "audit:dependencies": "pnpm audit --audit-level=high",
+    "licenses:report": "pnpm licenses list --json",
+    "verify:lockfile": "pnpm install --frozen-lockfile --ignore-scripts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

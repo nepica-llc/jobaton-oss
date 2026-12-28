@@ -367,7 +367,7 @@ export default function JobPrep() {
             <div className="w-full bg-gray-100 rounded-full h-2 mt-4">
               <div className="bg-[#028FA2] h-2 rounded-full animate-pulse" style={{ width: "60%" }} />
             </div>
-            <p className="text-xs text-[#555] mt-2">Please wait, do not navigate away</p>
+            <p className="text-xs text-[#777] mt-2">Please wait, do not navigate away</p>
             {companyFacts.length > 0 ? (
               <div className="mt-5" />
             ) : (
@@ -409,7 +409,7 @@ function OverviewTab({ job, onSaveDescription }: { job: any; onSaveDescription: 
           </p>
         </div>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} placeholder="Paste the full job description here" aria-label="Job description"
-          className="w-full text-sm bg-white/[0.04] border border-white/10 rounded-lg p-3 text-white placeholder:text-[#555] focus:outline-none focus:border-[#028FA2]" />
+          className="w-full text-sm bg-white/[0.04] border border-white/10 rounded-lg p-3 text-white placeholder:text-[#777] focus:outline-none focus:border-[#028FA2]" />
         <button onClick={() => save(text)} disabled={saving || !text.trim()} className="glass-btn-primary flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-md disabled:opacity-50">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Save and analyze
         </button>
@@ -754,7 +754,7 @@ function TailorTab({ result, loading, onRun, onConfirmCredentials, onApplyConsen
       <div className="border border-white/10 rounded-xl overflow-hidden shadow-sm">
         <div className="bg-white/[0.04] px-4 py-2 border-b border-white/10 flex items-center justify-between">
           <span className="text-xs font-semibold text-[#888] uppercase">Resume Preview</span>
-          <span className="text-[0.667rem] text-[#555]">Download as PDF, or as Word to keep editing</span>
+          <span className="text-[0.667rem] text-[#777]">Download as PDF, or as Word to keep editing</span>
         </div>
         <ResumePaper blocks={buildBlocks()} />
       </div>
@@ -817,7 +817,7 @@ function CredentialQuestions({ questions, onSubmit }: { questions: { requirement
           <span className="text-xs text-white">{q.question}</span>
           <input value={answers[i]} onChange={(e) => setAnswers((a) => a.map((v, j) => (j === i ? e.target.value : v)))}
             placeholder="e.g. B.S. Information Systems, Texas A&M University, 2016 (leave blank if not)"
-            className="mt-1 w-full text-sm bg-white/[0.04] border border-white/10 rounded-md px-3 py-1.5 text-white placeholder:text-[#555] focus:outline-none focus:border-[#028FA2]" />
+            className="mt-1 w-full text-sm bg-white/[0.04] border border-white/10 rounded-md px-3 py-1.5 text-white placeholder:text-[#777] focus:outline-none focus:border-[#028FA2]" />
         </label>
       ))}
       <button onClick={() => onSubmit(filled.join("\n"))} disabled={filled.length === 0} className="glass-btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50">
@@ -1288,7 +1288,7 @@ function StudyGuideTab({ jobId, company, facts, result, loading, onRun, onSave, 
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white">Readiness: <span style={{ color }}>{label}</span></p>
               <p className="text-xs text-[#888] mt-0.5">{r.accuracy}% of answers correct across {r.tested} of {r.lessons} lessons tested.</p>
-              <p className="text-[0.667rem] text-[#555] mt-0.5">Every lesson ends with graded questions. Readiness is your accuracy weighted by how much of the guide you have been tested on.</p>
+              <p className="text-[0.667rem] text-[#777] mt-0.5">Every lesson ends with graded questions. Readiness is your accuracy weighted by how much of the guide you have been tested on.</p>
             </div>
           </div>
         );
@@ -1460,7 +1460,7 @@ function LessonPlayerInline({ lesson, moduleTitle, lessonIndex, totalLessons, on
           <ArrowLeft className="h-3.5 w-3.5" /> Back to module
         </button>
         <div className="text-center">
-          <p className="text-[0.667rem] text-[#555]">{moduleTitle} · Lesson {lessonIndex + 1}/{totalLessons}</p>
+          <p className="text-[0.667rem] text-[#777]">{moduleTitle} · Lesson {lessonIndex + 1}/{totalLessons}</p>
           <h3 className="text-sm font-semibold text-white">{lesson.title}</h3>
         </div>
         <button onClick={() => { stopSpeaking(); onRegenerate(); }} className="text-xs text-[#028FA2] hover:underline" title="Write this lesson again with new content and questions">
@@ -1794,7 +1794,7 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
                 <span className="text-xs font-semibold text-white">{t.label}</span>
                 {ready && <Check className="h-3.5 w-3.5 text-green-500 shrink-0" aria-label="Generated" />}
               </div>
-              <p className="text-[0.667rem] text-[#555] mt-1 line-clamp-2">{t.desc}</p>
+              <p className="text-[0.667rem] text-[#777] mt-1 line-clamp-2">{t.desc}</p>
             </button>
           );
         })}
@@ -1822,7 +1822,7 @@ function InterviewTab({ result, loading, onRun, company }: { result: any; loadin
               <div key={d} className={`p-4 rounded-xl border text-center ${d === "easy" ? "border-green-200 bg-green-50" : d === "hard" ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"}`}>
                 <p className={`text-xl font-bold ${d === "easy" ? "text-green-600" : d === "hard" ? "text-red-600" : "text-amber-600"}`}>{questions.filter((q: any) => q.difficulty === d).length}</p>
                 <p className="text-xs font-semibold text-white capitalize">{d}</p>
-                <p className="text-[0.667rem] text-[#555] mt-0.5">{d === "easy" ? 2 : d === "hard" ? 5 : 3} min per question</p>
+                <p className="text-[0.667rem] text-[#777] mt-0.5">{d === "easy" ? 2 : d === "hard" ? 5 : 3} min per question</p>
               </div>
             ))}
           </div>
@@ -2111,7 +2111,7 @@ function InterviewCall({ questions, stageLabel, company, onLeave, onFinish }: {
                       </button>
                     ) : (
                       <textarea value={typedAnswer} onChange={(e) => setTypedAnswer(e.target.value)} rows={3} placeholder="Type your answer here..."
-                        className="w-full text-sm bg-white/[0.04] border border-white/10 rounded-lg p-2.5 text-white placeholder:text-[#555] focus:outline-none focus:border-[#028FA2] resize-none" />
+                        className="w-full text-sm bg-white/[0.04] border border-white/10 rounded-lg p-2.5 text-white placeholder:text-[#777] focus:outline-none focus:border-[#028FA2] resize-none" />
                     )}
                     {(transcript || typedAnswer) && (
                       <div className="p-2 rounded-lg bg-white/[0.04] border border-white/10">

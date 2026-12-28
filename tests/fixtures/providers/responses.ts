@@ -14,6 +14,16 @@ export const RESUME_PARSE_RESPONSE = chatResponse(JSON.stringify({
   certifications: ["AWS Solutions Architect"],
 }));
 
+export const JOB_PARSE_RESPONSE = chatResponse(JSON.stringify({
+  title: "Senior Software Engineer",
+  company: "Acme Corp",
+  location: "San Francisco, CA",
+  salary: "",
+  requirements: ["5+ years of professional software development experience", "Strong proficiency in TypeScript and React", "Experience with Node.js and REST API development", "AWS certification or equivalent cloud experience", "Experience with CI/CD pipelines and Docker"],
+  nice_to_have: ["GraphQL knowledge", "Strong communication and leadership skills"],
+  description_summary: "Senior Software Engineer role focused on building scalable web applications with TypeScript and React.",
+}));
+
 export const ATS_ASSESSMENT_RESPONSE = chatResponse(JSON.stringify({
   requirements: [
     { requirement: "TypeScript experience", priority: "must", status: "met", evidence: "TypeScript" },

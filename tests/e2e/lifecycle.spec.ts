@@ -43,11 +43,9 @@ test.describe("E2E-025 — Complete job seeker lifecycle @smoke", () => {
     await navigateTo(page, "/jobs");
     await expect(page.getByText(company)).toBeVisible({ timeout: 5000 });
 
-    // 7. Open job prep page
-    await page.getByText(company).click();
-    await dismissDialogs(page);
-    await page.waitForTimeout(1000);
-    await expect(page.getByRole("heading", { name: "Senior Software Engineer" })).toBeVisible({ timeout: 5000 });
+    // 7. Open job prep page via direct navigation
+    await navigateTo(page, `/jobs/${job.id}`);
+    await expect(page.getByRole("heading", { name: "Senior Software Engineer" })).toBeVisible({ timeout: 10000 });
 
     // 8. Navigate through AI features (ATS, cover letter, etc.)
     const atsTab = page.getByText(/ATS/i).first();

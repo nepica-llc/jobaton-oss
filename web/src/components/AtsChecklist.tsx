@@ -19,15 +19,15 @@ export default function AtsChecklist({ result }: { result: any }) {
         <h4 className="text-xs font-semibold text-white uppercase mb-3">How this score is calculated</h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <p className="text-sm text-white"><span className="font-bold">{b.requirementScore ?? "n/a"}{b.requirementScore !== null ? "%" : ""}</span> requirements <span className="text-[#555]">({b.requirementWeight}% of score)</span></p>
+            <p className="text-sm text-white"><span className="font-bold">{b.requirementScore ?? "n/a"}{b.requirementScore !== null ? "%" : ""}</span> requirements <span className="text-[#777]">({b.requirementWeight}% of score)</span></p>
             <p className="text-xs text-[#888] mt-0.5">{b.mustMet} of {b.mustTotal} must-haves met{b.mustPartial ? `, ${b.mustPartial} partly` : ""}. Must-haves count 3 times as much as nice-to-haves; partly met counts 45%.</p>
           </div>
           <div>
-            <p className="text-sm text-white"><span className="font-bold">{b.keywordScore ?? "n/a"}{b.keywordScore !== null ? "%" : ""}</span> keywords <span className="text-[#555]">({b.keywordWeight}% of score)</span></p>
+            <p className="text-sm text-white"><span className="font-bold">{b.keywordScore ?? "n/a"}{b.keywordScore !== null ? "%" : ""}</span> keywords <span className="text-[#777]">({b.keywordWeight}% of score)</span></p>
             <p className="text-xs text-[#888] mt-0.5">{b.keywordsMatched} of {b.keywordsTotal} key terms from the job description appear in your resume, matched as whole words.</p>
           </div>
         </div>
-        <p className="text-[0.667rem] text-[#555] mt-3">The AI checks each requirement and must quote your resume as proof. Any quote that is not really in your resume is rejected and the requirement is marked lower, so the score cannot be inflated.</p>
+        <p className="text-[0.667rem] text-[#777] mt-3">The AI checks each requirement and must quote your resume as proof. Any quote that is not really in your resume is rejected and the requirement is marked lower, so the score cannot be inflated.</p>
       </div>
 
       <div>
@@ -45,7 +45,7 @@ export default function AtsChecklist({ result }: { result: any }) {
                 </div>
                 {r.evidence
                   ? <p className="text-xs text-[#888] mt-1">Your resume: <q className="italic">{r.evidence}</q></p>
-                  : <p className="text-xs text-[#555] mt-1">{r.downgraded ? "The AI claimed this, but the text it quoted is not in your resume, so it was not counted as met." : "Not found in your resume."}</p>}
+                  : <p className="text-xs text-[#777] mt-1">{r.downgraded ? "The AI claimed this, but the text it quoted is not in your resume, so it was not counted as met." : "Not found in your resume."}</p>}
               </div>
             </li>
           ))}

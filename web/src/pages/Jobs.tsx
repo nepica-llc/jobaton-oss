@@ -11,7 +11,7 @@ const STATUSES = [
   { key: "interviewing", label: "Interviewing", color: "bg-amber-500/10 text-amber-400 border border-amber-500/20" },
   { key: "offered", label: "Offered", color: "bg-green-500/10 text-green-400 border border-green-500/20" },
   { key: "rejected", label: "Rejected", color: "bg-red-500/10 text-red-400 border border-red-500/20" },
-  { key: "withdrawn", label: "Withdrawn", color: "bg-white/[0.04] text-[#666] border border-white/10" },
+  { key: "withdrawn", label: "Withdrawn", color: "bg-white/[0.04] text-[#888] border border-white/10" },
 ];
 
 interface Job {
@@ -47,7 +47,7 @@ function PrepDots({ prep }: { prep: any }) {
   return (
     <div className="flex items-center gap-1">
       {items.map(({ key, icon: Icon, label }) => (
-        <span key={key} title={label} className={`flex h-5 w-5 items-center justify-center rounded-md transition-colors ${prep[key] ? "bg-green-500/10 text-green-400" : "bg-white/[0.04] text-[#555]"}`}>
+        <span key={key} title={label} className={`flex h-5 w-5 items-center justify-center rounded-md transition-colors ${prep[key] ? "bg-green-500/10 text-green-400" : "bg-white/[0.04] text-[#777]"}`}>
           <Icon className="h-3 w-3" />
         </span>
       ))}
@@ -118,7 +118,7 @@ export default function Jobs() {
   };
 
   const SortIcon = ({ col }: { col: SortKey }) => {
-    if (sortKey !== col) return <ChevronUp className="h-3 w-3 text-[#555]" />;
+    if (sortKey !== col) return <ChevronUp className="h-3 w-3 text-[#777]" />;
     return sortDir === "asc" ? <ChevronUp className="h-3 w-3 text-[#028FA2]" /> : <ChevronDown className="h-3 w-3 text-[#028FA2]" />;
   };
 
@@ -277,7 +277,7 @@ export default function Jobs() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-lg font-semibold text-white">Jobs</h1>
-          <p className="text-sm text-[#666] mt-0.5">Track applications and discover opportunities.</p>
+          <p className="text-sm text-[#888] mt-0.5">Track applications and discover opportunities.</p>
         </div>
         <button onClick={() => setShowForm(true)} className="glass-btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md">
           <Plus className="h-3.5 w-3.5" /> Add Job
@@ -300,13 +300,13 @@ export default function Jobs() {
       <div className="flex gap-1 mb-5 border-b border-white/[0.06] pb-0">
         <button
           onClick={() => setViewMode("my-jobs")}
-          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-all ${viewMode === "my-jobs" ? "border-[#028FA2] text-[#028FA2]" : "border-transparent text-[#555] hover:text-white"}`}
+          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-all ${viewMode === "my-jobs" ? "border-[#028FA2] text-[#028FA2]" : "border-transparent text-[#777] hover:text-white"}`}
         >
           <Briefcase className="h-3.5 w-3.5" /> My Jobs
         </button>
         <button
           onClick={checkProfileAndSearch}
-          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-all ${viewMode === "search" ? "border-[#028FA2] text-[#028FA2]" : "border-transparent text-[#555] hover:text-white"}`}
+          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-all ${viewMode === "search" ? "border-[#028FA2] text-[#028FA2]" : "border-transparent text-[#777] hover:text-white"}`}
         >
           <Search className="h-3.5 w-3.5" /> Search Jobs
         </button>
@@ -321,7 +321,7 @@ export default function Jobs() {
               <Sparkles className="h-4 w-4 text-[#028FA2]" />
               <h3 className="text-sm font-semibold text-white">Paste Job Description</h3>
             </div>
-            <button onClick={() => { setShowForm(false); setRawJD(""); }} className="p-1.5 text-[#555] hover:text-white glass-btn rounded-lg"><X className="h-4 w-4" /></button>
+            <button onClick={() => { setShowForm(false); setRawJD(""); }} className="p-1.5 text-[#777] hover:text-white glass-btn rounded-lg"><X className="h-4 w-4" /></button>
           </div>
           <p className="text-xs text-[#888] mb-3">Paste the full job posting and select your base resume. AI will extract job details automatically.</p>
 
@@ -375,7 +375,7 @@ export default function Jobs() {
           {/* Search + view toggle bar */}
           <div className="flex items-center gap-3 mb-3">
             <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#555]" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#777]" />
               <input
                 type="text"
                 value={searchQuery}
@@ -385,10 +385,10 @@ export default function Jobs() {
               />
             </div>
             <div className="flex items-center gap-0.5 glass rounded-xl p-0.5">
-              <button onClick={() => toggleJobView("list")} className={`p-1.5 rounded-lg transition-all ${jobViewMode === "list" ? "glass-stat-active text-[#028FA2]" : "text-[#555] hover:text-white"}`}>
+              <button onClick={() => toggleJobView("list")} className={`p-1.5 rounded-lg transition-all ${jobViewMode === "list" ? "glass-stat-active text-[#028FA2]" : "text-[#777] hover:text-white"}`}>
                 <List className="h-4 w-4" />
               </button>
-              <button onClick={() => toggleJobView("tile")} className={`p-1.5 rounded-lg transition-all ${jobViewMode === "tile" ? "glass-stat-active text-[#028FA2]" : "text-[#555] hover:text-white"}`}>
+              <button onClick={() => toggleJobView("tile")} className={`p-1.5 rounded-lg transition-all ${jobViewMode === "tile" ? "glass-stat-active text-[#028FA2]" : "text-[#777] hover:text-white"}`}>
                 <LayoutGrid className="h-4 w-4" />
               </button>
             </div>
@@ -396,8 +396,8 @@ export default function Jobs() {
 
           {filteredJobs.length === 0 ? (
             <div className="glass-card flex flex-col items-center justify-center rounded-lg p-12">
-              <Briefcase className="h-10 w-10 text-[#555] mb-2" />
-              <p className="text-sm text-[#555]">{searchQuery ? "No jobs match your search." : filterStatus === "all" ? "No jobs tracked yet. Click 'Add Job' to paste a requirement." : `No jobs with status "${filterStatus}".`}</p>
+              <Briefcase className="h-10 w-10 text-[#777] mb-2" />
+              <p className="text-sm text-[#777]">{searchQuery ? "No jobs match your search." : filterStatus === "all" ? "No jobs tracked yet. Click 'Add Job' to paste a requirement." : `No jobs with status "${filterStatus}".`}</p>
             </div>
           ) : jobViewMode === "tile" ? (
             /* ── Tile View ── */
@@ -420,13 +420,13 @@ export default function Jobs() {
                       >
                         {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                       </select>
-                      <button onClick={(e) => askDelete(e, job.id)} className="p-1 text-[#555] hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
+                      <button onClick={(e) => askDelete(e, job.id)} className="p-1 text-[#777] hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100">
                         <Trash2 className="h-3 w-3" />
                       </button>
                     </div>
                     <h3 className="text-sm font-semibold text-white truncate group-hover:text-[#028FA2] transition-colors">{job.title}</h3>
                     <p className="text-xs text-[#888] mt-0.5">{job.company}{job.location ? ` · ${job.location}` : ""}</p>
-                    {job.description_summary && <p className="text-[0.667rem] text-[#555] mt-1.5 line-clamp-2">{job.description_summary}</p>}
+                    {job.description_summary && <p className="text-[0.667rem] text-[#777] mt-1.5 line-clamp-2">{job.description_summary}</p>}
                     <div className="flex items-center gap-1.5 mt-auto pt-3 border-t border-white/[0.06]">
                       <PrepDots prep={prep} />
                       {prep.ats?.method === 2 && prep.ats?.score && (
@@ -445,14 +445,14 @@ export default function Jobs() {
                   <thead>
                     <tr className="border-b border-white/[0.06]">
                       {([["title", "Job Title"], ["company", "Company"], ["status", "Status"]] as [SortKey, string][]).map(([key, label]) => (
-                        <th key={key} onClick={() => toggleSort(key)} className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider cursor-pointer hover:text-white transition-colors select-none">
+                        <th key={key} onClick={() => toggleSort(key)} className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider cursor-pointer hover:text-white transition-colors select-none">
                           <span className="flex items-center gap-1">{label} <SortIcon col={key} /></span>
                         </th>
                       ))}
-                      <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider">Location</th>
-                      <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider">Prep</th>
-                      <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider">ATS</th>
-                      <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider w-8"></th>
+                      <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider">Location</th>
+                      <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider">Prep</th>
+                      <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider">ATS</th>
+                      <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider w-8"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.04]">
@@ -469,7 +469,7 @@ export default function Jobs() {
                             <div className="flex items-center gap-2 min-w-0">
                               <span className="text-sm font-semibold text-white truncate max-w-[240px] group-hover:text-[#028FA2] transition-colors">{job.title}</span>
                               {job.url && (
-                                <a href={job.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-[#555] hover:text-[#028FA2] shrink-0">
+                                <a href={job.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-[#777] hover:text-[#028FA2] shrink-0">
                                   <ExternalLink className="h-3 w-3" />
                                 </a>
                               )}
@@ -486,21 +486,21 @@ export default function Jobs() {
                               {STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                             </select>
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#555]">{job.location || "-"}</td>
+                          <td className="px-4 py-3 text-xs text-[#777]">{job.location || "-"}</td>
                           <td className="px-4 py-3">
                             <PrepDots prep={prep} />
                           </td>
                           <td className="px-4 py-3">
                             {prep.ats?.method === 2 && prep.ats?.score ? (
                               <span className={`text-xs font-bold ${prep.ats.score >= 80 ? "text-green-600" : prep.ats.score >= 60 ? "text-amber-600" : "text-red-600"}`}>{prep.ats.score}%</span>
-                            ) : <span className="text-xs text-[#555]">-</span>}
+                            ) : <span className="text-xs text-[#777]">-</span>}
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-1">
-                              <button onClick={(e) => askDelete(e, job.id)} className="p-1 text-[#555] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
+                              <button onClick={(e) => askDelete(e, job.id)} className="p-1 text-[#777] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
-                              <ArrowRight className="h-3.5 w-3.5 text-[#555] group-hover:text-[#028FA2] transition-colors" />
+                              <ArrowRight className="h-3.5 w-3.5 text-[#777] group-hover:text-[#028FA2] transition-colors" />
                             </div>
                           </td>
                         </tr>
@@ -510,7 +510,7 @@ export default function Jobs() {
                 </table>
               </div>
               {/* Row count footer */}
-              <div className="px-4 py-2 border-t border-white/[0.04] text-[0.667rem] text-[#555] flex items-center justify-between">
+              <div className="px-4 py-2 border-t border-white/[0.04] text-[0.667rem] text-[#777] flex items-center justify-between">
                 <span>Showing {filteredJobs.length} of {jobs.length} jobs</span>
                 {searchQuery && <button onClick={() => setSearchQuery("")} className="text-[#028FA2] hover:underline">Clear search</button>}
               </div>
@@ -526,7 +526,7 @@ export default function Jobs() {
           <div className="glass-card rounded-lg p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-[0.867rem] font-medium text-white">Find Real Jobs</h3>
-              {jobspyCached && <span className="text-[0.667rem] text-[#555] bg-white/[0.04] border border-white/[0.06] px-2 py-0.5 rounded-md">Cached results</span>}
+              {jobspyCached && <span className="text-[0.667rem] text-[#777] bg-white/[0.04] border border-white/[0.06] px-2 py-0.5 rounded-md">Cached results</span>}
             </div>
 
             <div className="flex gap-2 mb-3">
@@ -554,7 +554,7 @@ export default function Jobs() {
                 </button>
               )}
             </div>
-            <p className="text-[0.667rem] text-[#555]">Powered by <a href="https://github.com/speedyapply/JobSpy" target="_blank" rel="noopener noreferrer" className="text-[#028FA2] hover:underline">JobSpy</a>. Scrapes Indeed, LinkedIn, Glassdoor. Results cached for 6 hours.</p>
+            <p className="text-[0.667rem] text-[#777]">Powered by <a href="https://github.com/speedyapply/JobSpy" target="_blank" rel="noopener noreferrer" className="text-[#028FA2] hover:underline">JobSpy</a>. Scrapes Indeed, LinkedIn, Glassdoor. Results cached for 6 hours.</p>
           </div>
 
           {/* Results */}
@@ -575,10 +575,10 @@ export default function Jobs() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-[0.867rem] font-medium text-white truncate">{job.title}</p>
-                          {job.site && <span className="text-[0.6rem] text-[#555] bg-white/[0.04] border border-white/[0.06] px-1.5 py-0.5 rounded shrink-0">{job.site}</span>}
+                          {job.site && <span className="text-[0.6rem] text-[#777] bg-white/[0.04] border border-white/[0.06] px-1.5 py-0.5 rounded shrink-0">{job.site}</span>}
                         </div>
                         <p className="text-xs text-[#888] mt-0.5">{job.company}{job.location ? ` · ${job.location}` : ""}{job.salary ? ` · ${job.salary}` : ""}</p>
-                        {job.description && <p className="text-[0.733rem] text-[#555] mt-1 line-clamp-2">{job.description}</p>}
+                        {job.description && <p className="text-[0.733rem] text-[#777] mt-1 line-clamp-2">{job.description}</p>}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {job.url && (
@@ -607,9 +607,9 @@ export default function Jobs() {
             </div>
           ) : (
             <div className="glass-card rounded-lg p-8 text-center">
-              <Search className="h-6 w-6 text-[#555] mx-auto mb-2" />
+              <Search className="h-6 w-6 text-[#777] mx-auto mb-2" />
               <p className="text-sm text-[#888] mb-1">Enter a job title and click Scan</p>
-              <p className="text-xs text-[#555]">We'll search Indeed, LinkedIn, and Glassdoor for real job listings.</p>
+              <p className="text-xs text-[#777]">We'll search Indeed, LinkedIn, and Glassdoor for real job listings.</p>
             </div>
           )}
         </div>

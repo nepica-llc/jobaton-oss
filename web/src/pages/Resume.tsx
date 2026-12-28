@@ -189,12 +189,12 @@ export default function Resume() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-lg font-semibold text-white">Base Resumes</h1>
-            <p className="text-sm text-[#666] mt-0.5">Master copies. Each job gets a tailored version from these.</p>
+            <p className="text-sm text-[#888] mt-0.5">Master copies. Each job gets a tailored version from these.</p>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex items-center border border-white/[0.06] rounded-md p-0.5">
-              <button onClick={() => setViewMode("tile")} className={`p-1 rounded transition-all ${viewMode === "tile" ? "bg-white/[0.06] text-white" : "text-[#555] hover:text-white"}`}><LayoutGrid className="h-3.5 w-3.5" /></button>
-              <button onClick={() => setViewMode("list")} className={`p-1 rounded transition-all ${viewMode === "list" ? "bg-white/[0.06] text-white" : "text-[#555] hover:text-white"}`}><List className="h-3.5 w-3.5" /></button>
+              <button onClick={() => setViewMode("tile")} className={`p-1 rounded transition-all ${viewMode === "tile" ? "bg-white/[0.06] text-white" : "text-[#777] hover:text-white"}`}><LayoutGrid className="h-3.5 w-3.5" /></button>
+              <button onClick={() => setViewMode("list")} className={`p-1 rounded transition-all ${viewMode === "list" ? "bg-white/[0.06] text-white" : "text-[#777] hover:text-white"}`}><List className="h-3.5 w-3.5" /></button>
             </div>
             <button onClick={() => fileRef.current?.click()} disabled={!!uploadProgress || loading} className="glass-btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50">
               {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
@@ -209,9 +209,9 @@ export default function Resume() {
 
         {resumes.length === 0 ? (
           <div className="glass-card rounded-lg p-12 text-center">
-            <FileText className="h-8 w-8 text-[#555] mx-auto mb-3" />
+            <FileText className="h-8 w-8 text-[#777] mx-auto mb-3" />
             <h3 className="text-sm font-medium text-white mb-1">No base resumes yet</h3>
-            <p className="text-xs text-[#555] mb-4 max-w-sm mx-auto">Upload your master resume as PDF or create one from scratch.</p>
+            <p className="text-xs text-[#777] mb-4 max-w-sm mx-auto">Upload your master resume as PDF or create one from scratch.</p>
             <div className="flex items-center justify-center gap-2">
               <button onClick={() => fileRef.current?.click()} className="glass-btn-primary flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md">
                 <Upload className="h-3 w-3" /> Upload PDF
@@ -229,16 +229,16 @@ export default function Resume() {
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#028FA2]/10">
                     <FileText className="h-5 w-5 text-[#028FA2]" />
                   </div>
-                  <button onClick={(e) => { e.stopPropagation(); askDelete(r.id!); }} className="p-1.5 text-[#555] hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100">
+                  <button onClick={(e) => { e.stopPropagation(); askDelete(r.id!); }} className="p-1.5 text-[#777] hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <h3 className="text-sm font-semibold text-white truncate group-hover:text-[#028FA2] transition-colors">{r.name || "Untitled Resume"}</h3>
-                <p className="text-xs text-[#555] mt-1">{r.fullName || "No name"}</p>
+                <p className="text-xs text-[#777] mt-1">{r.fullName || "No name"}</p>
                 <div className="flex items-center gap-2 mt-2">
                   <span className="px-2 py-0.5 bg-[#028FA2]/10 text-[#028FA2] text-[0.667rem] rounded-full font-medium">{getDomain(r)}</span>
                 </div>
-                <div className="flex items-center gap-3 mt-3 pt-3 border-t border-white/40 text-[0.667rem] text-[#555]">
+                <div className="flex items-center gap-3 mt-3 pt-3 border-t border-white/40 text-[0.667rem] text-[#777]">
                   <span>{r.experience?.length || 0} positions</span>
                   <span>·</span>
                   <span>{r.skills?.length || 0} skills</span>
@@ -252,12 +252,12 @@ export default function Resume() {
               <table className="w-full text-left">
                 <thead>
                   <tr className="border-b border-white/[0.06]">
-                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider">Resume</th>
-                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider">Full Name</th>
-                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider">Domain</th>
-                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider">Experience</th>
-                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider">Skills</th>
-                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#555] uppercase tracking-wider w-8"></th>
+                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider">Resume</th>
+                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider">Full Name</th>
+                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider">Domain</th>
+                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider">Experience</th>
+                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider">Skills</th>
+                    <th className="px-4 py-3 text-[0.667rem] font-semibold text-[#777] uppercase tracking-wider w-8"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100/50">
@@ -271,10 +271,10 @@ export default function Resume() {
                       </td>
                       <td className="px-4 py-3 text-xs text-[#888] font-medium">{r.fullName || "-"}</td>
                       <td className="px-4 py-3"><span className="px-2 py-0.5 bg-[#028FA2]/10 text-[#028FA2] text-[0.667rem] rounded-full font-medium">{getDomain(r)}</span></td>
-                      <td className="px-4 py-3 text-xs text-[#555]">{r.experience?.length || 0} positions</td>
-                      <td className="px-4 py-3 text-xs text-[#555]">{r.skills?.length || 0}</td>
+                      <td className="px-4 py-3 text-xs text-[#777]">{r.experience?.length || 0} positions</td>
+                      <td className="px-4 py-3 text-xs text-[#777]">{r.skills?.length || 0}</td>
                       <td className="px-4 py-3">
-                        <button onClick={(e) => { e.stopPropagation(); askDelete(r.id!); }} className="p-1 text-[#555] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
+                        <button onClick={(e) => { e.stopPropagation(); askDelete(r.id!); }} className="p-1 text-[#777] hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </td>
@@ -283,7 +283,7 @@ export default function Resume() {
                 </tbody>
               </table>
             </div>
-            <div className="px-4 py-2 border-t border-white/[0.04] text-[0.667rem] text-[#555]">
+            <div className="px-4 py-2 border-t border-white/[0.04] text-[0.667rem] text-[#777]">
               {resumes.length} base resume{resumes.length !== 1 ? "s" : ""}
             </div>
           </div>
@@ -305,7 +305,7 @@ export default function Resume() {
                   style={{ width: `${uploadProgress.percent}%` }}
                 />
               </div>
-              <p className="text-xs text-[#555] mt-2">{uploadProgress.percent}%. Please wait, do not navigate away</p>
+              <p className="text-xs text-[#777] mt-2">{uploadProgress.percent}%. Please wait, do not navigate away</p>
               <p className="text-xs text-[#888] mt-4 px-4 leading-relaxed"><span className="font-semibold text-[#028FA2]">Tip: </span>{getRandomTip()}</p>
             </div>
           </div>
@@ -317,7 +317,7 @@ export default function Resume() {
             <div className="bg-[#1a1a1a] rounded-lg shadow-2xl border border-white/[0.06] max-w-md w-full mx-4 p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold text-white">Name Your Resume</h3>
-                <button onClick={() => setNameModal(null)} className="p-1 text-[#555] hover:text-[#888]">
+                <button onClick={() => setNameModal(null)} className="p-1 text-[#777] hover:text-[#888]">
                   <X className="h-5 w-5" />
                 </button>
               </div>
@@ -330,7 +330,7 @@ export default function Resume() {
                 className="w-full px-4 py-3 border border-white/10 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#028FA2] focus:border-transparent"
                 placeholder="e.g. 1_John_Doe_IAM"
               />
-              <p className="text-[0.667rem] text-[#555] mt-1.5">Suggested: <button onClick={() => setNameInput(nameModal.suggestedName)} className="text-[#028FA2] hover:underline font-medium">{nameModal.suggestedName}</button></p>
+              <p className="text-[0.667rem] text-[#777] mt-1.5">Suggested: <button onClick={() => setNameInput(nameModal.suggestedName)} className="text-[#028FA2] hover:underline font-medium">{nameModal.suggestedName}</button></p>
               <div className="flex gap-3 mt-5">
                 <button onClick={() => setNameModal(null)} className="flex-1 px-4 py-2.5 text-sm font-medium text-[#888] bg-white/[0.04] border border-white/10 rounded-xl hover:bg-white/[0.04] transition-colors">
                   Cancel
@@ -361,7 +361,7 @@ export default function Resume() {
             value={active.name || ""}
             onChange={(e) => updateField("name", e.target.value)}
             placeholder="Click to name this resume..."
-            className="block text-xl font-bold text-white w-full border border-transparent rounded-lg px-2 py-0.5 hover:border-white/10 focus:border-[#028FA2] focus:ring-2 focus:ring-[#028FA2]/20 outline-none transition-all bg-transparent placeholder:text-[#555]"
+            className="block text-xl font-bold text-white w-full border border-transparent rounded-lg px-2 py-0.5 hover:border-white/10 focus:border-[#028FA2] focus:ring-2 focus:ring-[#028FA2]/20 outline-none transition-all bg-transparent placeholder:text-[#777]"
           />
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -380,7 +380,7 @@ export default function Resume() {
           <div className="bg-[#1a1a1a] rounded-lg shadow-2xl border border-white/[0.06] max-w-md w-full mx-4 p-8 text-center">
             <Loader2 className="h-10 w-10 text-[#028FA2] animate-spin mx-auto mb-4" />
             <h3 className="text-lg font-semibold text-white">AI is working...</h3>
-            <p className="text-xs text-[#555] mt-2">Please wait, do not navigate away</p>
+            <p className="text-xs text-[#777] mt-2">Please wait, do not navigate away</p>
             <p className="text-xs text-[#888] mt-4 px-4 leading-relaxed"><span className="font-semibold text-[#028FA2]">Tip: </span>{getRandomTip()}</p>
           </div>
         </div>
@@ -421,7 +421,7 @@ export default function Resume() {
               <div className="space-y-3">
                 {active.experience.map((exp, idx) => (
                   <div key={idx} className="border border-white/[0.06] rounded-lg p-4 relative">
-                    <button onClick={() => removeExperience(idx)} className="absolute top-3 right-3 p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <button onClick={() => removeExperience(idx)} className="absolute top-3 right-3 p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                     <div className="grid grid-cols-2 gap-3 mb-3">
                       <Input label="Job Title" value={exp.title} onChange={(v) => updateExperience(idx, "title", v)} />
                       <Input label="Company" value={exp.company} onChange={(v) => updateExperience(idx, "company", v)} />
@@ -431,9 +431,9 @@ export default function Resume() {
                     <label className="block text-xs font-medium text-[#888] mb-1">Bullets</label>
                     {exp.bullets.map((b, bi) => (
                       <div key={bi} className="flex gap-2 mb-1.5">
-                        <span className="text-[#555] text-sm mt-1.5">•</span>
+                        <span className="text-[#777] text-sm mt-1.5">•</span>
                         <input value={b} onChange={(e) => { const bullets = [...exp.bullets]; bullets[bi] = e.target.value; updateExperience(idx, "bullets", bullets); }} className="glass-input flex-1 px-2 py-1.5 rounded text-sm" />
-                        <button onClick={() => updateExperience(idx, "bullets", exp.bullets.filter((_, i) => i !== bi))} className="p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
+                        <button onClick={() => updateExperience(idx, "bullets", exp.bullets.filter((_, i) => i !== bi))} className="p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
                       </div>
                     ))}
                     <button onClick={() => updateExperience(idx, "bullets", [...exp.bullets, ""])} className="text-xs text-[#028FA2] hover:underline mt-1">+ Add bullet</button>
@@ -447,7 +447,7 @@ export default function Resume() {
               <div className="space-y-3">
                 {(active.education || []).map((edu, idx) => (
                   <div key={idx} className="border border-white/[0.06] rounded-lg p-4 relative">
-                    <button onClick={() => updateField("education", active.education.filter((_, i) => i !== idx))} className="absolute top-3 right-3 p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <button onClick={() => updateField("education", active.education.filter((_, i) => i !== idx))} className="absolute top-3 right-3 p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                     <div className="grid grid-cols-2 gap-3">
                       <Input label="School" value={edu.school} onChange={(v) => { const ed = [...active.education]; ed[idx] = { ...ed[idx], school: v }; updateField("education", ed); }} />
                       <Input label="Degree" value={edu.degree} onChange={(v) => { const ed = [...active.education]; ed[idx] = { ...ed[idx], degree: v }; updateField("education", ed); }} />
@@ -478,7 +478,7 @@ export default function Resume() {
                           return (
                             <div key={i} className="flex items-center gap-1 px-2.5 py-1 border border-white/[0.06] rounded-full bg-white/[0.02] group/chip">
                               <span className="text-xs text-white">{sk}</span>
-                              <button onClick={() => setActive({ ...active, skills: active.skills.filter((s) => s !== full) })} className="text-[#555] hover:text-red-500 opacity-0 group-hover/chip:opacity-100 transition-opacity">×</button>
+                              <button onClick={() => setActive({ ...active, skills: active.skills.filter((s) => s !== full) })} className="text-[#777] hover:text-red-500 opacity-0 group-hover/chip:opacity-100 transition-opacity">×</button>
                             </div>
                           );
                         })}
@@ -487,7 +487,7 @@ export default function Resume() {
                   ));
                 })()}
                 <input placeholder='Type skill or "Category: Skill" and press Enter' onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLInputElement).value.trim()) { setActive({ ...active, skills: [...active.skills, (e.target as HTMLInputElement).value.trim()] }); (e.target as HTMLInputElement).value = ""; } }} className="glass-input w-full px-3 py-2 rounded-lg text-sm" />
-                <p className="text-[0.667rem] text-[#555] mt-1">{active.skills.length} skills · Group with "Category: Skill" format</p>
+                <p className="text-[0.667rem] text-[#777] mt-1">{active.skills.length} skills · Group with "Category: Skill" format</p>
               </div>
             )}
 
@@ -495,7 +495,7 @@ export default function Resume() {
               <div className="space-y-3">
                 {(active.certifications || []).map((cert, idx) => (
                   <div key={idx} className="border border-white/[0.06] rounded-lg p-4 relative">
-                    <button onClick={() => updateField("certifications", (active.certifications || []).filter((_, i) => i !== idx))} className="absolute top-3 right-3 p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <button onClick={() => updateField("certifications", (active.certifications || []).filter((_, i) => i !== idx))} className="absolute top-3 right-3 p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                     <div className="grid grid-cols-3 gap-3">
                       <Input label="Name" value={cert.name} onChange={(v) => { const c = [...(active.certifications || [])]; c[idx] = { ...c[idx], name: v }; updateField("certifications", c); }} />
                       <Input label="Issuer" value={cert.issuer} onChange={(v) => { const c = [...(active.certifications || [])]; c[idx] = { ...c[idx], issuer: v }; updateField("certifications", c); }} />
@@ -515,7 +515,7 @@ export default function Resume() {
                   <div className="space-y-3">
                     {(active.projects || []).map((proj, idx) => (
                       <div key={idx} className="border border-white/[0.06] rounded-lg p-4 relative">
-                        <button onClick={() => updateField("projects", (active.projects || []).filter((_, i) => i !== idx))} className="absolute top-3 right-3 p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button onClick={() => updateField("projects", (active.projects || []).filter((_, i) => i !== idx))} className="absolute top-3 right-3 p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                         <div className="grid grid-cols-2 gap-3 mb-3">
                           <Input label="Name" value={proj.name} onChange={(v) => { const p = [...(active.projects || [])]; p[idx] = { ...p[idx], name: v }; updateField("projects", p); }} />
                           <Input label="Technologies" value={proj.technologies} onChange={(v) => { const p = [...(active.projects || [])]; p[idx] = { ...p[idx], technologies: v }; updateField("projects", p); }} />
@@ -537,7 +537,7 @@ export default function Resume() {
                         <select value={lang.proficiency} onChange={(e) => { const l = [...(active.languages || [])]; l[idx] = { ...l[idx], proficiency: e.target.value }; updateField("languages", l); }} className="glass-input px-3 py-2 rounded-lg text-sm">
                           <option value="">Level...</option><option value="Native">Native</option><option value="Fluent">Fluent</option><option value="Advanced">Advanced</option><option value="Intermediate">Intermediate</option><option value="Basic">Basic</option>
                         </select>
-                        <button onClick={() => updateField("languages", (active.languages || []).filter((_, i) => i !== idx))} className="p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button onClick={() => updateField("languages", (active.languages || []).filter((_, i) => i !== idx))} className="p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                       </div>
                     ))}
                     <button onClick={() => updateField("languages", [...(active.languages || []), { language: "", proficiency: "" }])} className="w-full py-2 border border-dashed border-[#028FA2]/30 text-xs font-medium text-[#028FA2] rounded-lg hover:bg-[#028FA2]/10 transition-colors">+ Add Language</button>
@@ -550,7 +550,7 @@ export default function Resume() {
                   <div className="space-y-3">
                     {(active.volunteer || []).map((vol, idx) => (
                       <div key={idx} className="border border-white/[0.06] rounded-lg p-4 relative">
-                        <button onClick={() => updateField("volunteer", (active.volunteer || []).filter((_, i) => i !== idx))} className="absolute top-3 right-3 p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button onClick={() => updateField("volunteer", (active.volunteer || []).filter((_, i) => i !== idx))} className="absolute top-3 right-3 p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3.5 w-3.5" /></button>
                         <div className="grid grid-cols-2 gap-3 mb-3">
                           <Input label="Role" value={vol.role} onChange={(v) => { const vl = [...(active.volunteer || [])]; vl[idx] = { ...vl[idx], role: v }; updateField("volunteer", vl); }} />
                           <Input label="Organization" value={vol.organization} onChange={(v) => { const vl = [...(active.volunteer || [])]; vl[idx] = { ...vl[idx], organization: v }; updateField("volunteer", vl); }} />
@@ -568,9 +568,9 @@ export default function Resume() {
                   <div className="space-y-2">
                     {(active.publications || []).map((pub, i) => (
                       <div key={i} className="flex items-start gap-2">
-                        <span className="text-[#555] text-sm mt-1.5">•</span>
+                        <span className="text-[#777] text-sm mt-1.5">•</span>
                         <input value={pub} onChange={(e) => { const p = [...(active.publications || [])]; p[i] = e.target.value; updateField("publications", p); }} className="glass-input flex-1 px-2 py-1.5 rounded text-sm" />
-                        <button onClick={() => updateField("publications", (active.publications || []).filter((_, pi) => pi !== i))} className="p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
+                        <button onClick={() => updateField("publications", (active.publications || []).filter((_, pi) => pi !== i))} className="p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
                       </div>
                     ))}
                     <button onClick={() => updateField("publications", [...(active.publications || []), ""])} className="text-xs text-[#028FA2] hover:underline">+ Add publication</button>
@@ -583,9 +583,9 @@ export default function Resume() {
                   <div className="space-y-2">
                     {(active.awards || []).map((award, i) => (
                       <div key={i} className="flex items-start gap-2">
-                        <span className="text-[#555] text-sm mt-1.5">•</span>
+                        <span className="text-[#777] text-sm mt-1.5">•</span>
                         <input value={award} onChange={(e) => { const a = [...(active.awards || [])]; a[i] = e.target.value; updateField("awards", a); }} className="glass-input flex-1 px-2 py-1.5 rounded text-sm" />
-                        <button onClick={() => updateField("awards", (active.awards || []).filter((_, ai) => ai !== i))} className="p-1 text-[#555] hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
+                        <button onClick={() => updateField("awards", (active.awards || []).filter((_, ai) => ai !== i))} className="p-1 text-[#777] hover:text-red-500"><Trash2 className="h-3 w-3" /></button>
                       </div>
                     ))}
                     <button onClick={() => updateField("awards", [...(active.awards || []), ""])} className="text-xs text-[#028FA2] hover:underline">+ Add award</button>
@@ -603,13 +603,13 @@ export default function Resume() {
             <div className={`border-b border-white/[0.08] pb-2 mb-2 transition-all ${activeSection === "info" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -m-1.5" : ""}`} onClick={() => setActiveSection("info")}>
               <p className="text-sm font-bold text-white">{active.fullName || "Your Name"}</p>
               <p className="text-[0.6rem] text-[#888]">{[active.email, active.phone, active.location].filter(Boolean).join(" · ")}</p>
-              {(active.linkedin || active.github) && <p className="text-[0.533rem] text-[#555] truncate">{[active.linkedin, active.github, active.portfolio].filter(Boolean).join(" | ")}</p>}
+              {(active.linkedin || active.github) && <p className="text-[0.533rem] text-[#777] truncate">{[active.linkedin, active.github, active.portfolio].filter(Boolean).join(" | ")}</p>}
             </div>
 
             {/* Summary */}
             {active.summary && (
               <div className={`mb-2 transition-all cursor-pointer ${activeSection === "summary" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("summary")}>
-                <p className="font-bold uppercase text-[0.533rem] text-[#555] mb-0.5">Summary</p>
+                <p className="font-bold uppercase text-[0.533rem] text-[#777] mb-0.5">Summary</p>
                 <p className="text-[#888] line-clamp-3">{active.summary}</p>
               </div>
             )}
@@ -617,7 +617,7 @@ export default function Resume() {
             {/* Skills — right after Summary */}
             {active.skills.length > 0 && (
               <div className={`mb-2 transition-all cursor-pointer ${activeSection === "skills" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("skills")}>
-                <p className="font-bold uppercase text-[0.533rem] text-[#555] mb-0.5">Skills</p>
+                <p className="font-bold uppercase text-[0.533rem] text-[#777] mb-0.5">Skills</p>
                 {(() => {
                   const groups: Record<string, string[]> = {};
                   for (const s of active.skills) { const idx = s.indexOf(":"); if (idx > 0) { const g = s.slice(0, idx).trim(); (groups[g] ||= []).push(s.slice(idx + 1).trim()); } else (groups["Other"] ||= []).push(s); }
@@ -634,22 +634,22 @@ export default function Resume() {
             {/* Experience */}
             {active.experience.length > 0 && (
               <div className={`mb-2 transition-all cursor-pointer ${activeSection === "experience" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("experience")}>
-                <p className="font-bold uppercase text-[0.533rem] text-[#555] mb-0.5">Experience</p>
+                <p className="font-bold uppercase text-[0.533rem] text-[#777] mb-0.5">Experience</p>
                 {active.experience.slice(0, 3).map((exp, i) => (
                   <div key={i} className="mb-1">
-                    <p className="font-semibold text-white">{exp.title || "Title"} <span className="font-normal text-[#555]">· {exp.company}</span></p>
-                    <p className="text-[0.533rem] text-[#555]">{exp.startDate} – {exp.endDate || "Present"}</p>
+                    <p className="font-semibold text-white">{exp.title || "Title"} <span className="font-normal text-[#777]">· {exp.company}</span></p>
+                    <p className="text-[0.533rem] text-[#777]">{exp.startDate} – {exp.endDate || "Present"}</p>
                     {exp.bullets.slice(0, 2).map((b, bi) => b && <p key={bi} className="text-[#888] pl-2">• {b.slice(0, 60)}{b.length > 60 ? "…" : ""}</p>)}
                   </div>
                 ))}
-                {active.experience.length > 3 && <p className="text-[#555]">+{active.experience.length - 3} more</p>}
+                {active.experience.length > 3 && <p className="text-[#777]">+{active.experience.length - 3} more</p>}
               </div>
             )}
 
             {/* Education */}
             {(active.education || []).length > 0 && (
               <div className={`mb-2 transition-all cursor-pointer ${activeSection === "education" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("education")}>
-                <p className="font-bold uppercase text-[0.533rem] text-[#555] mb-0.5">Education</p>
+                <p className="font-bold uppercase text-[0.533rem] text-[#777] mb-0.5">Education</p>
                 {(active.education || []).map((edu, i) => (
                   <p key={i} className="text-white"><span className="font-semibold">{edu.degree}</span> {edu.field && `in ${edu.field}`}, {edu.school} {edu.year && `(${edu.year})`}</p>
                 ))}
@@ -659,7 +659,7 @@ export default function Resume() {
             {/* Certifications */}
             {(active.certifications || []).length > 0 && (
               <div className={`mb-2 transition-all cursor-pointer ${activeSection === "certifications" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("certifications")}>
-                <p className="font-bold uppercase text-[0.533rem] text-[#555] mb-0.5">Certifications</p>
+                <p className="font-bold uppercase text-[0.533rem] text-[#777] mb-0.5">Certifications</p>
                 {(active.certifications || []).map((c, i) => <p key={i} className="text-[#888]">{c.name}, {c.issuer} ({c.year})</p>)}
               </div>
             )}
@@ -667,8 +667,8 @@ export default function Resume() {
             {/* Projects */}
             {(active.projects || []).length > 0 && (
               <div className={`mb-2 transition-all cursor-pointer ${activeSection === "other" ? "ring-2 ring-[#028FA2]/30 rounded-lg p-1.5 -mx-1.5" : ""}`} onClick={() => setActiveSection("other")}>
-                <p className="font-bold uppercase text-[0.533rem] text-[#555] mb-0.5">Projects</p>
-                {(active.projects || []).map((p, i) => <p key={i} className="text-white"><span className="font-semibold">{p.name}</span> <span className="text-[#555]">{p.technologies && `(${p.technologies})`}</span></p>)}
+                <p className="font-bold uppercase text-[0.533rem] text-[#777] mb-0.5">Projects</p>
+                {(active.projects || []).map((p, i) => <p key={i} className="text-white"><span className="font-semibold">{p.name}</span> <span className="text-[#777]">{p.technologies && `(${p.technologies})`}</span></p>)}
               </div>
             )}
           </div>
