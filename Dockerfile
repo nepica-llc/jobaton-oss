@@ -6,8 +6,8 @@
 # --- Stage 1: Install + Build ---
 FROM node:22-slim AS build
 RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
-# Pinned pnpm (matches lockfileVersion 9.0); npm avoids corepack signature-key failures
-RUN npm install -g pnpm@9.15.9
+# Pinned pnpm to match the version that generated pnpm-lock.yaml
+RUN npm install -g pnpm@12.30.1
 WORKDIR /app
 
 # Copy workspace config
